@@ -5,7 +5,17 @@ import { cn } from '@renderer/lib/utils'
 
 export const Select = SelectPrimitive.Root
 export const SelectGroup = SelectPrimitive.Group
-export const SelectValue = SelectPrimitive.Value
+
+/**
+ * The slot name is what the trigger's `*:data-[slot=select-value]` rules match. Radix's `Value` does
+ * not set it, so those rules never applied and a long value (a source or milestone name) could not
+ * shrink: it stretched the trigger, and the dialog around it, instead of ending in an ellipsis.
+ */
+export function SelectValue(
+  props: ComponentProps<typeof SelectPrimitive.Value>
+): React.JSX.Element {
+  return <SelectPrimitive.Value data-slot="select-value" {...props} />
+}
 
 export function SelectTrigger({
   className,
@@ -24,7 +34,7 @@ export function SelectTrigger({
       className={cn(
         'flex w-fit items-center justify-between gap-2 px-0 py-1 text-sm whitespace-nowrap text-foreground',
         'data-[placeholder]:text-ink-3 disabled:cursor-not-allowed disabled:opacity-50',
-        '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="text-"])]:text-ink-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2',
+        '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="text-"])]:text-ink-3 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate',
         variant === 'field'
           ? 'field outline-none'
           : 'rounded-sm bg-transparent px-1 hover:bg-hover',

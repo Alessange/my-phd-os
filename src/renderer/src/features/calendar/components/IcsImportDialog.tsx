@@ -203,9 +203,9 @@ export function IcsImportDialog({
 
         {result && (
           <div className="flex flex-col gap-6">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
               <dt className="text-ink-3">Files</dt>
-              <dd className="flex flex-col gap-0.5">
+              <dd className="flex flex-col gap-0.5 break-words">
                 {result.files.map((file) => (
                   <span key={file.name}>
                     {file.name} <span className="text-ink-3">·</span> {formatBytes(file.sizeBytes)}{' '}
@@ -285,14 +285,21 @@ export function IcsImportDialog({
                   {result.conflicts.length} of {result.recognizedEvents} events already exist
                 </div>
                 <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto text-xs">
-                  {result.conflicts.slice(0, 20).map((conflict) => (
-                    <li key={conflict.key} className="flex justify-between gap-4">
-                      <span className="truncate">{conflict.incoming.title}</span>
-                      <span className="shrink-0 text-ink-3">
-                        {ICS_DUPLICATE_REASON_LABELS[conflict.reason]} · “{conflict.existingTitle}”
-                      </span>
-                    </li>
-                  ))}
+                  {result.conflicts.slice(0, 20).map((conflict) => {
+                    const reason = ICS_DUPLICATE_REASON_LABELS[conflict.reason]
+                    const existing = `${reason} · “${conflict.existingTitle}”`
+                    return (
+                      <li key={conflict.key} className="flex justify-between gap-4">
+                        <span className="truncate" title={conflict.incoming.title}>
+                          {conflict.incoming.title}
+                        </span>
+                        {/* Truncates: an unshrinkable name made this list scroll sideways. */}
+                        <span className="min-w-0 truncate text-ink-3" title={existing}>
+                          {existing}
+                        </span>
+                      </li>
+                    )
+                  })}
                   {result.conflicts.length > 20 && (
                     <li className="text-ink-3">… and {result.conflicts.length - 20} more</li>
                   )}

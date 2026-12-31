@@ -187,6 +187,9 @@ tests/
                              + window bounds across relaunch, database error screen + Retry, sandbox shape,
                              zero rows, real userData untouched
   e2e/visual.spec.ts         screenshots of every page in light/dark into e2e/__screenshots__/ (git-ignored)
+  e2e/conference-picker.spec.ts  Add conference with real long feed titles: every Add button inside the dialog
+                             (fixtures/ccf/deadlines_en_long_titles_sample.ics, served through the real refresh)
+  e2e/dialog-layout.spec.ts  a remove confirm with an unbreakable name keeps both buttons inside its panel
   e2e/helpers/launchApp.ts   launches out/ with temp userData; `launchApp({ userDataDir })` relaunches; `waitForShell`
   e2e/helpers/realUserData.ts real userData path per platform + recursive listing snapshot
   setup/renderer.ts          Vitest jsdom setup: jest-dom matchers + `window.api` mock (`windowApi` export)
@@ -854,3 +857,39 @@ UPDATE`; previews wait in memory for 15 minutes behind a token. `ENTITY_TABLES` 
     `Create habit`, `Create event`, `Add CCF subscription`; `CREATE_LABELS` and `EMPTY_STATES` are
     the sources): an owner-approved deviation from the Title Case actions listed in prompt.md
     section 19. The empty-state titles stay exact copy.
+71. **Dialog columns are constrained to the dialog.** The owner could not add a conference: the
+    "Add conference" picker showed rows cut off mid-word at the dialog edge and no Add button.
+    `DialogContent` and `AlertDialogContent` are `display: grid` with no column template, and the one
+    implicit column of such a grid is `auto`, never narrower than the widest unwrapped line inside it.
+    A picker row's `truncate` title is exactly that (`white-space: nowrap`), so a real feed title ("ACM
+    SIGGRAPH 2027 Deadline [Submissions form & conflicts / paper deadline (upload deadline Jan 29)]",
+    up to 264 characters) stretched the column to 761 px (923 px for the unfiltered list) inside a
+    480 px content box, and the picker's `overflow-hidden` clipped everything beyond the edge: the
+    text (its box was as wide as its text, so nothing was ellipsized), every Add button, the Show
+    passed switch and the footer link. v0.1.3 had the same defect; the redesign only narrowed the
+    content box from 630 to 480 px. `min-w-0` on the spans, rows or list cannot cure it: it lowers a
+    flex item's shrink floor, not the min-content that sizes an `auto` track. Rules: (a) a grid overlay
+    pins its column: `grid-cols-[minmax(0,1fr)]` in the base classes of `dialog.tsx` and
+    `alert-dialog.tsx` makes the children's automatic minimum zero, so `truncate`, `min-w-0` and
+    wrapping work as written; a new grid primitive does the same. (b) A name with no break
+    opportunity (a pasted link as an event title) wraps: `break-words` on `DialogTitle` and
+    `AlertDialogTitle`, `[overflow-wrap:anywhere]` on `SheetContent` (its rows are flex and need a
+    zero min-content to shrink). (c) A `Select` value is clipped with an ellipsis: `SelectValue` sets
+    the `data-slot="select-value"` that the trigger's rules match (Radix's `Value` sets none, so those
+    rules never applied). (d) The picker shows `conferenceDisplayTitle` like the Board; the full title
+    stays in a tooltip and in the button's accessible name (`Add <full title>`, WCAG 2.5.3), the
+    subline has a tooltip too, the button is `shrink-0`, and `min-w-0` runs down the chain. (e) The
+    "Nothing matches “…”" line wraps (`break-words`): it echoes what was typed, and a pasted link has
+    no break opportunity. Guards:
+    `tests/e2e/conference-picker.spec.ts` measures every Add button inside the dialog at 960x640 and
+    1440x900 against `tests/fixtures/ccf/deadlines_en_long_titles_sample.ics` (real feed titles of 18
+    to 264 characters, deadlines moved to 2098/2099 so the passed filter never hides a row; a
+    220-character query without spaces is measured too),
+    `tests/e2e/dialog-layout.spec.ts` does the same for a remove confirm whose title holds an
+    unbreakable name, and both fail on the old build; `overlay-layout.test.tsx` and
+    `ConferencePicker.test.tsx` pin the class contracts.
+    Why nothing saw it earlier: jsdom has no layout engine, every rendered unit fixture used titles
+    under 60 characters, all 20 e2e tests ran on an empty database, and Playwright's `toBeVisible()` and
+    `click()` accept a button laid out far outside its dialog (a click first scrolls the
+    `overflow-hidden` dialog sideways). A layout rule needs a test that measures boxes, or asserts
+    `toBeInViewport({ ratio: 1 })`, before anything inside the dialog is clicked.

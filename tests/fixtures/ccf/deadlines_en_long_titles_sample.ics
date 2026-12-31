@@ -1,0 +1,134 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//会议截止日历//ccfddl.com//
+BEGIN:VTIMEZONE
+TZID:UTC-12:00
+BEGIN:STANDARD
+DTSTART:19700101T000000
+TZNAME:UTC-12:00
+TZOFFSETFROM:-1200
+TZOFFSETTO:-1200
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+SUMMARY:AAAI 2027 Deadline
+DTSTART;TZID="UTC-12:00":20990728T235959
+DTEND;TZID="UTC-12:00":20990729T000059
+DTSTAMP:20261126T164755Z
+UID:fc54e8c6-5202-5334-a228-3b36bd3b5c17
+DESCRIPTION:AAAI Conference on Artificial Intelligence\n🗓️ Date: Febr
+ uary 16-23\, 2027\n📍 Location: Montréal\, Québec\, Canada\n⏰ Origin
+ al Deadline (UTC-12): 2099-07-28 23:59:59\nCategory: 人工智能 (AI)\nCC
+ F A\, CORE A*\, THCPL A\nConference Website: https://aaai.org/conference/a
+ aai/aaai-27/\nDBLP Index: https://dblp.org/db/conf/aaai
+LOCATION:Montréal\, Québec\, Canada
+URL:https://aaai.org/conference/aaai/aaai-27/
+X-CCFDDL-CONFERENCE:AAAI 2027
+X-CCFDDL-ID:aaai27
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:CSCWD 2023 Deadline [Regular papers\; new deadline on official hom
+ epage. Cutoff clock and timezone unpublished. 23:59:59 uses the repository
+  default where the source gives no clear cutoff clock. AoE uses the reposi
+ tory default because the source gives no timezone.]
+DTSTART;TZID="UTC-12:00":20981130T235959
+DTEND;TZID="UTC-12:00":20981201T000059
+DTSTAMP:20261126T164757Z
+UID:c9878582-b972-5a0f-bb0f-56c312de2b1b
+DESCRIPTION:International Conference on Computer Supported Cooperative Wor
+ k in Design\n🗓️ Date: May 24-26\, 2023\n📍 Location: Rio de Janeiro
+ \, Brazil\n⏰ Original Deadline (AoE): 2098-11-30 23:59:59\nCategory: 人
+ 机交互与普适计算 (HI)\nCCF C\, CORE C\nConference Website: http://
+ 2023.cscwd.org\nDBLP Index: https://dblp.org/db/conf/cscwd
+LOCATION:Rio de Janeiro\, Brazil
+URL:http://2023.cscwd.org
+X-CCFDDL-CONFERENCE:CSCWD 2023
+X-CCFDDL-ID:cscwd23
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:ISMB 2027 Final Decisions [Proceedings\; conditional acceptance: M
+ arch 2\, 2027\; revised papers due: March 18\, 2027\, 23:59 AoE\; no exten
+ sions to submission or revision deadlines]
+DTSTART;TZID="UTC-12:00":20990330T235959
+DTEND;TZID="UTC-12:00":20990331T000059
+DTSTAMP:20261126T164757Z
+UID:4b7f1d19-1179-552c-9cd1-a13d449704ca
+DESCRIPTION:International Conference on Intelligent Systems for Molecular B
+ iology\n🗓️ Date: July 18-22\, 2027\n📍 Location: Copenhagen\, Denma
+ rk\n⏰ Original Deadline (AoE): 2099-03-30 23:59:59\nCategory: 交叉/综
+ 合/新兴 (MX)\nCCF B\nConference Website: https://www.iscb.org/ismbeccb2
+ 027/\nDBLP Index: https://dblp.org/db/conf/ismb
+LOCATION:Copenhagen\, Denmark
+URL:https://www.iscb.org/ismbeccb2027/
+X-CCFDDL-CONFERENCE:ISMB 2027
+X-CCFDDL-ID:ismb27
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:RSS 2027 Deadline [Stage 1: initial 6-page extended abstract submi
+ ssion]
+DTSTART;TZID="UTC-12:00":20981204T235959
+DTEND;TZID="UTC-12:00":20981205T000059
+DTSTAMP:20261126T164756Z
+UID:049f8718-e04f-5880-a203-7967625a6371
+DESCRIPTION:Robotics Science and Systems\n🗓️ Date: July 6-11\, 2027\n
+ 📍 Location: Athens\, Greece\n⏰ Original Deadline (AoE): 2098-12-04 23
+ :59:59\nCategory: 人工智能 (AI)\nCORE A*\, THCPL A\nConference Website
+ : https://roboticsconference.org/\nDBLP Index: https://dblp.org/db/conf/rs
+ s
+LOCATION:Athens\, Greece
+URL:https://roboticsconference.org/
+X-CCFDDL-CONFERENCE:RSS 2027
+X-CCFDDL-ID:rss27
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:ACM SIGGRAPH 2027 Abstract Deadline [Submissions form & conflicts /
+  paper deadline (upload deadline Jan 29)]
+DTSTART:20990121T220000Z
+DTEND:20990121T220100Z
+DTSTAMP:20261126T164756Z
+UID:c92adf9c-968a-58e1-94ac-e65e5591765a
+DESCRIPTION:ACM SIGGRAPH Annual Conference\n🗓️ Date: August 8 - 12\, 2
+ 027\n📍 Location: Anaheim\, California\n⏰ Original Deadline (UTC+0): 2
+ 099-01-21 22:00:00\nCategory: 计算机图形学与多媒体 (CG)\nCCF A\,
+  CORE A*\, THCPL A\nConference Website: https://s2027.siggraph.org/\nDBLP
+  Index: https://dblp.org/db/conf/siggraph
+LOCATION:Anaheim\, California
+URL:https://s2027.siggraph.org/
+X-CCFDDL-CONFERENCE:ACM SIGGRAPH 2027
+X-CCFDDL-ID:siggraph27
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:ACM SIGGRAPH 2027 Deadline [Submissions form & conflicts / paper d
+ eadline (upload deadline Jan 29)]
+DTSTART:20990128T220000Z
+DTEND:20990128T220100Z
+DTSTAMP:20261126T164756Z
+UID:3667540f-3e1c-5aaa-bfd8-c2b809396f46
+DESCRIPTION:ACM SIGGRAPH Annual Conference\n🗓️ Date: August 8 - 12\, 2
+ 027\n📍 Location: Anaheim\, California\n⏰ Original Deadline (UTC+0): 2
+ 099-01-28 22:00:00\nCategory: 计算机图形学与多媒体 (CG)\nCCF A\,
+  CORE A*\, THCPL A\nConference Website: https://s2027.siggraph.org/\nDBLP
+  Index: https://dblp.org/db/conf/siggraph
+LOCATION:Anaheim\, California
+URL:https://s2027.siggraph.org/
+X-CCFDDL-CONFERENCE:ACM SIGGRAPH 2027
+X-CCFDDL-ID:siggraph27
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:ACM SIGGRAPH 2027 Rebuttal Submission [Submissions form & conflict
+ s / paper deadline (upload deadline Jan 29)]
+DTSTART:20990315T220000Z
+DTEND:20990315T220100Z
+DTSTAMP:20261126T164756Z
+UID:6e5feaeb-1781-5c4d-8dcc-6adb80b665e3
+DESCRIPTION:ACM SIGGRAPH Annual Conference\n🗓️ Date: August 8 - 12\, 2
+ 027\n📍 Location: Anaheim\, California\n⏰ Original Deadline (UTC+0): 2
+ 099-03-15 22:00:00\nCategory: 计算机图形学与多媒体 (CG)\nCCF A\,
+  CORE A*\, THCPL A\nConference Website: https://s2027.siggraph.org/\nDBLP
+  Index: https://dblp.org/db/conf/siggraph
+LOCATION:Anaheim\, California
+URL:https://s2027.siggraph.org/
+X-CCFDDL-CONFERENCE:ACM SIGGRAPH 2027
+X-CCFDDL-ID:siggraph27
+END:VEVENT
+END:VCALENDAR

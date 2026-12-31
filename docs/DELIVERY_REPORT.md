@@ -153,10 +153,14 @@ throughout. Each now has a regression test.
 | Calendar events were drawn as uncoloured boxes                       | `occurrenceColor` had the same `--color-<token>` mistake                                              | 0.1.2       |
 | No event could be created between 22:00 and 22:59                    | The default end date was copied from the start date, so the end wrapped to midnight before the start  | 0.1.2       |
 | The conference deadline bar barely moved                             | Bar length was measured against a scale set by the furthest deadline, which shrank at the same rate   | 0.1.3       |
+| The Add conference dialog had no Add buttons                         | The dialog's one implicit grid column grew to the widest unwrapped title, and the edge clipped it     | after 0.1.3 |
 
 `tokens.test.ts` now fails on any palette colour read through a theme name anywhere under `src`,
 and `defaultEventTimes` is unit-tested across all twenty-four hours. All five pages were confirmed
-by screenshotting the built application.
+by screenshotting the built application. `tests/e2e/conference-picker.spec.ts` and
+`dialog-layout.spec.ts` measure the Add conference dialog and a remove confirm against real long
+names (jsdom has no layout, so no unit test could see it); Decision 71 in `docs/ARCHITECTURE.md`
+has the rule.
 
 ## 15. Redesign after 0.1.3 (uncommitted at the time of writing)
 

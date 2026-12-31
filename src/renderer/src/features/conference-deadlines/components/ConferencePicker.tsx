@@ -1,6 +1,7 @@
 import { Check, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
+  conferenceDisplayTitle,
   conferenceSubline,
   matchesSearch,
   sortConferenceDeadlines
@@ -142,7 +143,7 @@ function PickerBody({ onAdvanced }: { onAdvanced: () => void }): React.JSX.Eleme
   }
 
   return (
-    <div className="flex min-h-0 flex-col gap-4">
+    <div className="flex min-h-0 min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <Input
           autoFocus
@@ -179,10 +180,10 @@ function PickerBody({ onAdvanced }: { onAdvanced: () => void }): React.JSX.Eleme
           />
         )
       ) : results.length === 0 ? (
-        <p className="text-body py-6 text-ink-3">Nothing matches “{search}”.</p>
+        <p className="text-body py-6 break-words text-ink-3">Nothing matches “{search}”.</p>
       ) : (
         <ul
-          className="-mx-1 flex min-h-0 flex-1 flex-col divide-y divide-line overflow-y-auto px-1"
+          className="-mx-1 flex min-h-0 min-w-0 flex-1 flex-col divide-y divide-line overflow-y-auto px-1"
           aria-label="Search results"
         >
           {results.slice(0, MAX_RESULTS).map((item) => {
@@ -191,6 +192,12 @@ function PickerBody({ onAdvanced }: { onAdvanced: () => void }): React.JSX.Eleme
               (follow.isPending && follow.variables?.id === item.id) ||
               (unfollow.isPending && unfollow.variables?.id === item.id)
             const subline = conferenceSubline(item)
+            // The Board's rule: "RSS 2027 Deadline [Stage 1: ...]" reads as "RSS 2027 Deadline" when
+            // the line below repeats the bracket. The full title stays in the tooltip and in the
+            // button's accessible name.
+            const detail = `${item.deadlineAt ? format.formatDate(item.deadlineAt) : 'TBD'}${
+              item.status === 'passed' ? ' · passed' : ''
+            }${subline ? ` · ${subline}` : ''}`
             return (
               <li
                 key={item.id}
@@ -198,11 +205,11 @@ function PickerBody({ onAdvanced }: { onAdvanced: () => void }): React.JSX.Eleme
                 data-conference-id={item.id}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-body truncate text-ink">{item.title}</span>
-                  <span className="text-meta truncate text-ink-3">
-                    {item.deadlineAt ? format.formatDate(item.deadlineAt) : 'TBD'}
-                    {item.status === 'passed' ? ' · passed' : ''}
-                    {subline ? ` · ${subline}` : ''}
+                  <span className="text-body truncate text-ink" title={item.title}>
+                    {conferenceDisplayTitle(item.title, subline)}
+                  </span>
+                  <span className="text-meta truncate text-ink-3" title={detail}>
+                    {detail}
                   </span>
                 </span>
                 <button
@@ -210,7 +217,7 @@ function PickerBody({ onAdvanced }: { onAdvanced: () => void }): React.JSX.Eleme
                   disabled={busy}
                   aria-label={`${followed ? 'Remove' : 'Add'} ${item.title}`}
                   className={cn(
-                    'app-no-drag inline-flex items-center gap-1.5 text-body disabled:opacity-50',
+                    'app-no-drag inline-flex shrink-0 items-center gap-1.5 text-body disabled:opacity-50',
                     followed ? 'link-quiet' : 'link'
                   )}
                   onClick={() =>

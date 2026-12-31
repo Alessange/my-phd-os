@@ -37,7 +37,9 @@ export function AlertDialogContent({
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-lg bg-popover p-8 text-popover-foreground shadow-lg outline-none sm:max-w-[440px] sm:p-10',
+          // Pin the column as in DialogContent (Decision 71). A name can wrap to many lines,
+          // so the actions must remain reachable even in the smallest window.
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100vh-3rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 grid-cols-[minmax(0,1fr)] gap-6 overflow-y-auto rounded-lg bg-popover p-8 text-popover-foreground shadow-lg outline-none sm:max-w-[440px] sm:p-10',
           'duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           className
         )}
@@ -84,7 +86,7 @@ export function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn('text-title', className)}
+      className={cn('text-title break-words', className)}
       {...props}
     />
   )
