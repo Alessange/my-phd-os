@@ -14,6 +14,10 @@ export const ENTITY_NAMES = [
   'milestones',
   'habits',
   'habitCompletions',
+  'todos',
+  'moneyEntries',
+  'focusSessions',
+  'reminderLinks',
   'settings',
   'dismissedWarnings'
 ] as const

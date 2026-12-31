@@ -8,7 +8,14 @@ import { windowApi } from '../../../../../../tests/setup/renderer'
 import { DataSection } from './DataSection'
 import { settingsCommands } from '../commands'
 
-const counts = { ...emptyCounts(), personalDeadlines: 2, habits: 1 }
+const counts = {
+  ...emptyCounts(),
+  personalDeadlines: 2,
+  habits: 1,
+  todos: 3,
+  moneyEntries: 1,
+  focusSessions: 2
+}
 const STORAGE: StorageInfo = {
   databasePath: '/tmp/my-phd-os-test/my-phd-os.sqlite',
   databaseSizeBytes: 2048,
@@ -43,7 +50,7 @@ describe('DataSection', () => {
     renderWithProviders(<DataSection />)
     expect(await screen.findByText('/tmp/my-phd-os-test/my-phd-os.sqlite')).toBeInTheDocument()
     expect(screen.getByTestId('storage-summary')).toHaveTextContent(
-      '2.0 KB · 2 personal deadlines, 1 habit'
+      '2.0 KB · 2 personal deadlines, 1 habit, 3 to-dos, 1 money entry, 2 focus sessions'
     )
   })
 
@@ -58,7 +65,7 @@ describe('DataSection', () => {
     await user.click(await screen.findByRole('button', { name: 'Import backup…' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByTestId('import-contains')).toHaveTextContent(
-      '2 personal deadlines, 1 habit'
+      '2 personal deadlines, 1 habit, 3 to-dos, 1 money entry, 2 focus sessions'
     )
     expect(within(dialog).getByText(/Ignored unknown table/)).toBeInTheDocument()
     expect(windowApi.invoke).not.toHaveBeenCalledWith('data:commitBackupImport', expect.anything())

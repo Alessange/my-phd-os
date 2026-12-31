@@ -116,16 +116,24 @@ const insertRows = (
     )
   }
   const updatable = present.filter((column) => !keys.has(column))
+  // A partial unique index allows only one running timer. A different active session must
+  // never silently overwrite the local one through that index.
+  const conflictTarget = table === 'focus_sessions' ? '(id)' : ''
   const onConflict =
     mode === 'merge'
       ? updatable.length > 0
-        ? ` ON CONFLICT DO UPDATE SET ${updatable.map((c) => `${c} = excluded.${c}`).join(', ')}`
+        ? ` ON CONFLICT${conflictTarget} DO UPDATE SET ${updatable.map((c) => `${c} = excluded.${c}`).join(', ')}`
         : ' ON CONFLICT DO NOTHING'
       : ''
   const statement = db.prepare(
     `INSERT INTO ${table} (${present.join(', ')}) VALUES (${present.map(() => '?').join(', ')})${onConflict}`
   )
-  for (const row of rows) statement.run(...present.map((column) => row[column] ?? null))
+  // Close any previously running session from this backup before opening its successor.
+  const ordered =
+    table === 'focus_sessions' && mode === 'merge'
+      ? [...rows].sort((a, b) => Number(a.ended_at === null) - Number(b.ended_at === null))
+      : rows
+  for (const row of ordered) statement.run(...present.map((column) => row[column] ?? null))
   return rows.length
 }
 

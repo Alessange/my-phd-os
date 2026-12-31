@@ -1,7 +1,15 @@
 import type { CalendarViewId } from './calendar'
 import type { IsoInstant } from './common'
 
-export const PAGE_IDS = ['calendar', 'deadlines', 'timeline', 'habits', 'settings'] as const
+export const PAGE_IDS = [
+  'calendar',
+  'deadlines',
+  'timeline',
+  'habits',
+  'todos',
+  'money',
+  'settings'
+] as const
 export type PageId = (typeof PAGE_IDS)[number]
 
 export const DATE_FORMATS = ['system', 'iso', 'dmy', 'mdy'] as const

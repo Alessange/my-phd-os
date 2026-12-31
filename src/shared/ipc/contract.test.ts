@@ -19,10 +19,14 @@ describe('IPC contract', () => {
         'calendar',
         'conferences',
         'data',
+        'focus',
         'habits',
         'milestones',
+        'money',
         'personalDeadlines',
-        'settings'
+        'reminders',
+        'settings',
+        'todos'
       ].sort()
     )
     expect(channelNames.length).toBeGreaterThanOrEqual(60)
@@ -51,6 +55,24 @@ describe('IPC contract', () => {
     ).toBe(true)
   })
 
+  it('trims to-do titles and validates dates and edits before writing', () => {
+    const create = channels['todos:create'].request
+    const update = channels['todos:update'].request
+    expect(channels['todos:list'].request.safeParse(undefined).success).toBe(true)
+    expect(create.parse({ title: '  Follow up  ' })).toEqual({ title: 'Follow up' })
+    expect(create.safeParse({ title: ' ' }).success).toBe(false)
+    expect(create.safeParse({ title: 'x'.repeat(501) }).success).toBe(false)
+    expect(create.safeParse({ title: 'Paper', dueDate: '2026-02-29' }).success).toBe(false)
+    expect(create.safeParse({ title: 'Paper', dueDate: '2028-02-29' }).success).toBe(true)
+    expect(update.safeParse({ id: 't1', dueDate: '2026-05-01T00:00:00Z' }).success).toBe(false)
+    expect(update.safeParse({ id: 't1', dueDate: null }).success).toBe(true)
+    expect(create.safeParse({ title: 'Draft', linkedMilestoneId: '' }).success).toBe(false)
+    expect(update.parse({ id: 't1', linkedMilestoneId: 'm1' }).linkedMilestoneId).toBe('m1')
+    expect(update.parse({ id: 't1', linkedMilestoneId: null }).linkedMilestoneId).toBeNull()
+    expect(update.safeParse({ id: 't1', completed: false }).success).toBe(true)
+    expect(update.safeParse({ id: 't1' }).success).toBe(false)
+  })
+
   it('accepts undefined for payload-less channels', () => {
     expect(channels['settings:get'].request.safeParse(undefined).success).toBe(true)
     expect(channels['conferences:refresh'].request.safeParse(undefined).success).toBe(true)
@@ -60,14 +82,16 @@ describe('IPC contract', () => {
 })
 
 describe('IPC events', () => {
-  it('names the four push events and twelve entities', () => {
+  it('names the four push events and sixteen entities', () => {
     expect(EVENT_NAMES).toEqual([
       'data:changed',
       'conferences:refreshStatus',
       'app:command',
       'app:navigate'
     ])
-    expect(ENTITY_NAMES).toHaveLength(12)
+    expect(ENTITY_NAMES).toHaveLength(16)
+    expect(isEntityName('reminderLinks')).toBe(true)
+    expect(isEntityName('todos')).toBe(true)
     expect(isEntityName('calendarEvents')).toBe(true)
     expect(isEntityName('users')).toBe(false)
     expect(isEventName('app:navigate')).toBe(true)

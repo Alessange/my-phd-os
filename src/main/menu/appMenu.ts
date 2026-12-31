@@ -20,6 +20,8 @@ const PAGE_LABELS: Record<PageId, string> = {
   deadlines: 'Deadlines',
   timeline: 'Timeline',
   habits: 'Habits',
+  todos: 'To-dos',
+  money: 'Money',
   settings: 'Settings'
 }
 
@@ -71,6 +73,7 @@ export const buildMenuTemplate = ({ dev, actions }: MenuOptions): MenuItemConstr
     label: 'File',
     submenu: [
       commandItem(actions, 'quick-create', 'New…'),
+      commandItem(actions, 'add-todo', 'Add to-do…'),
       commandItem(actions, 'import-ics', 'Import .ics…'),
       { type: 'separator' },
       ...(isMac ? [] : [settingsItem, { type: 'separator' } as MenuItemConstructorOptions]),

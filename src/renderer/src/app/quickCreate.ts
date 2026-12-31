@@ -48,7 +48,7 @@ export const notifyNothingToCreate = (page: PageId): void => {
       : `Nothing to create on ${definition.label}`,
     definition.createLabel
       ? `Creating a ${definition.createLabel.toLowerCase()} is not available on this screen.`
-      : 'Switch to Calendar, Deadlines, Timeline or Habits to create something.'
+      : 'Switch to Calendar, Deadlines, Timeline, Habits, To-dos or Money to create something.'
   )
 }
 

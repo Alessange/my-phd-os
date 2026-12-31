@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { activityChannels } from './channels/activity'
 import { appChannels } from './channels/app'
 import { calendarChannels } from './channels/calendar'
 import { conferenceChannels } from './channels/conferences'
@@ -6,7 +7,9 @@ import { dataChannels } from './channels/data'
 import { habitChannels } from './channels/habits'
 import { milestoneChannels } from './channels/milestones'
 import { personalDeadlineChannels } from './channels/personalDeadlines'
+import { reminderChannels } from './channels/reminders'
 import { settingsChannels } from './channels/settings'
+import { todoChannels } from './channels/todos'
 import type { Contract } from './defineChannel'
 import type { EventName, EventPayload } from './events'
 
@@ -20,6 +23,9 @@ export const channels = {
   ...conferenceChannels,
   ...milestoneChannels,
   ...habitChannels,
+  ...todoChannels,
+  ...activityChannels,
+  ...reminderChannels,
   ...dataChannels
 } satisfies Contract
 

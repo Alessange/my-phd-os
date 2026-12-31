@@ -28,6 +28,7 @@ import * as milestones from '../../src/main/database/repositories/milestones'
 import * as personal from '../../src/main/database/repositories/personalDeadlines'
 import * as settings from '../../src/main/database/repositories/settings'
 import { countRows } from '../../src/main/database/repositories/shared'
+import * as todos from '../../src/main/database/repositories/todos'
 
 let dir: string
 let db: DatabaseSync
@@ -80,12 +81,92 @@ describe('migrations', () => {
       'milestones',
       'habits',
       'habit_completions',
+      'todos',
       'dismissed_warnings'
     ]) {
       expect(tables, `missing table ${table}`).toContain(table)
     }
     expect(db.prepare('PRAGMA foreign_keys').get()?.foreign_keys).toBe(1)
     expect(db.prepare('PRAGMA journal_mode').get()?.journal_mode).toBe('wal')
+  })
+})
+
+describe('to-dos', () => {
+  it('preserves existing rows while upgrading a 0.1.3 database', () => {
+    const old = openDatabase(':memory:')
+    try {
+      runMigrations(
+        old,
+        migrations.filter((m) => m.version === 1)
+      )
+      settings.patchSettings(old, { theme: 'dark' })
+      expect(runMigrations(old).applied).toContain(70)
+      expect(settings.getSettings(old).theme).toBe('dark')
+      expect(todos.listTodos(old)).toEqual([])
+    } finally {
+      closeDatabase(old)
+    }
+  })
+
+  it('links to milestones, clears links on request and refreshes detached tasks on deletion', () => {
+    const { id: milestoneId } = milestones.createMilestone(db, {
+      title: 'Paper submission',
+      startAt: '2027-01-01T00:00:00Z',
+      targetAt: '2027-01-31T00:00:00Z',
+      category: 'other',
+      status: 'in_progress',
+      progress: 40
+    })
+    const { id } = todos.createTodo(db, { title: 'Proofread', linkedMilestoneId: milestoneId })
+    expect(todos.updateTodo(db, { id, completed: true }).linkedMilestoneId).toBe(milestoneId)
+    expect(todos.updateTodo(db, { id, linkedMilestoneId: null }).linkedMilestoneId).toBeUndefined()
+    expect(() => todos.updateTodo(db, { id, linkedMilestoneId: 'missing' })).toThrowError(
+      expect.objectContaining({ code: 'NOT_FOUND' })
+    )
+    const linked = todos.updateTodo(db, { id, linkedMilestoneId: milestoneId })
+    expect(linked.linkedMilestoneId).toBe(milestoneId)
+    changeBus.flush()
+    milestones.deleteMilestone(db, milestoneId)
+    expect(changeBus.pendingEntities).toContain('todos')
+    expect(todos.listTodos(db)).toEqual([{ ...linked, linkedMilestoneId: undefined }])
+    expect(() =>
+      todos.createTodo(db, { title: 'New', linkedMilestoneId: milestoneId })
+    ).toThrowError(expect.objectContaining({ code: 'NOT_FOUND' }))
+  })
+
+  it('orders open work by due date and supports completion, editing, reopening and deletion', () => {
+    const noDate = todos.createTodo(db, { title: 'Follow up' })
+    const later = todos.createTodo(db, { title: 'Revise paper', dueDate: '2027-02-01' })
+    const first = todos.createTodo(db, { title: 'Check proofs', dueDate: '2027-01-31' })
+    expect(todos.listTodos(db)).toEqual([first, later, noDate])
+    expect(changeBus.pendingEntities).toEqual(['todos'])
+    changeBus.flush()
+
+    const done = todos.updateTodo(db, { id: first.id, completed: true })
+    expect(done.completedAt).toBe(done.updatedAt)
+    expect(done.dueDate).toBe(first.dueDate)
+    expect(todos.listTodos(db)).toEqual([later, noDate, done])
+    const edited = todos.updateTodo(db, {
+      id: first.id,
+      title: 'Check final proofs',
+      dueDate: null
+    })
+    expect(edited.title).toBe('Check final proofs')
+    expect(edited.completedAt).toBe(done.completedAt)
+    expect(edited.dueDate).toBeUndefined()
+    expect(todos.updateTodo(db, { id: first.id, completed: false }).completedAt).toBeUndefined()
+    expect(changeBus.pendingEntities).toEqual(['todos'])
+    changeBus.flush()
+
+    todos.deleteTodo(db, first.id)
+    expect(changeBus.pendingEntities).toEqual(['todos'])
+    expect(todos.listTodos(db)).toEqual([later, noDate])
+    expect(() => todos.deleteTodo(db, first.id)).toThrowError(
+      expect.objectContaining({ code: 'NOT_FOUND' })
+    )
+    expect(() => todos.updateTodo(db, { id: first.id, title: 'Missing' })).toThrowError(
+      expect.objectContaining({ code: 'NOT_FOUND' })
+    )
   })
 })
 
@@ -648,19 +729,21 @@ describe('maintenance', () => {
       status: 'not_started',
       progress: 0
     })
+    todos.createTodo(db, { title: 'Update CV' })
     warnings.dismissWarning(db, 'w')
     settings.patchSettings(db, { theme: 'light' })
     settings.setWindowState(db, { width: 1000, height: 700, isMaximized: true })
 
     const counts = dataCounts(db)
     expect(Object.keys(counts).sort()).toEqual(
-      ENTITY_NAMES.filter((name) => name !== 'settings').sort()
+      ENTITY_NAMES.filter((name) => name !== 'settings' && name !== 'reminderLinks').sort()
     )
     expect(counts).toMatchObject({
       calendarEvents: 1,
       calendarSources: 1,
       habits: 1,
       habitCompletions: 1,
+      todos: 1,
       milestones: 1,
       personalDeadlines: 1,
       dismissedWarnings: 1

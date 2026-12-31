@@ -58,6 +58,7 @@ describe('shortcuts', () => {
     expect(ids).toEqual([
       'command-palette',
       'quick-create',
+      'add-todo',
       'import-ics',
       'settings',
       'page-calendar',
@@ -65,6 +66,8 @@ describe('shortcuts', () => {
       'page-timeline',
       'page-habits',
       'page-settings',
+      'page-todos',
+      'page-money',
       'calendar-today',
       'close-overlay'
     ])

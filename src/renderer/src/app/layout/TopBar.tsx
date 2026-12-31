@@ -5,6 +5,7 @@ import { triggerQuickCreate } from '@renderer/app/quickCreate'
 import { usePageActionHost } from '@renderer/components/common/pageActionContext'
 import { KeyboardHint } from '@renderer/components/common/KeyboardHint'
 import { Button } from '@renderer/components/ui/button'
+import { FocusClock } from '@renderer/features/focus/FocusClock'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { useNow } from '@renderer/hooks/useNow'
 import { usePlatform } from '@renderer/hooks/usePlatform'
@@ -58,6 +59,7 @@ export function TopBar(): React.JSX.Element {
       >
         <span className="sr-only">{page.label}</span>
         <Dateline />
+        <FocusClock />
         <div className="ml-auto flex items-center gap-2">
           <Button
             variant="ghost"

@@ -17,15 +17,17 @@ describe('navigation store', () => {
     queryClient.clear()
   })
 
-  it('lists the five pages in spec order with 1-based shortcut indexes', () => {
+  it('keeps Settings last without changing existing shortcuts', () => {
     expect(PAGES.map((page) => page.id)).toEqual([
       'calendar',
       'deadlines',
       'timeline',
       'habits',
+      'todos',
+      'money',
       'settings'
     ])
-    expect(PAGES.map((page) => page.shortcutIndex)).toEqual([1, 2, 3, 4, 5])
+    expect(PAGES.map((page) => page.shortcutIndex)).toEqual([1, 2, 3, 4, 6, 7, 5])
   })
 
   it('navigates with params but does not persist before hydration', () => {
@@ -68,6 +70,7 @@ describe('resolveCreateAction', () => {
     expect(resolveCreateAction(getPage('calendar'))).toEqual({ label: 'Add event' })
     expect(resolveCreateAction(getPage('timeline'))?.label).toBe('Add milestone')
     expect(resolveCreateAction(getPage('habits'))?.label).toBe('Create habit')
+    expect(resolveCreateAction(getPage('todos'))?.label).toBe('Add to-do')
     expect(resolveCreateAction(getPage('settings'))).toBeUndefined()
   })
 

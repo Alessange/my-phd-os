@@ -97,5 +97,5 @@ export const updateMilestone = (
 export const deleteMilestone = (db: DatabaseSync, id: string): void => {
   getMilestone(db, id)
   prepared(db, 'DELETE FROM milestones WHERE id = ?').run(id)
-  changeBus.emit('milestones', 'personalDeadlines', 'calendarEvents')
+  changeBus.emit('milestones', 'personalDeadlines', 'calendarEvents', 'todos')
 }

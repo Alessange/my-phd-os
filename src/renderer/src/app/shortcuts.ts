@@ -19,6 +19,10 @@ export const runAppCommand = (command: AppCommandId, args: Record<string, string
     case 'quickCreate':
       triggerQuickCreate()
       return
+    case 'addTodo':
+      palette.setOpen(false)
+      dispatchCommand('todos:create')
+      return
     case 'importIcs':
       navigate('calendar')
       dispatchCommandWhenMounted('import-ics')

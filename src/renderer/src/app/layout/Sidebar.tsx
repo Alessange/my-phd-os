@@ -10,10 +10,10 @@ import { cn } from '@renderer/lib/utils'
 import { ThemeToggle } from './ThemeToggle'
 
 /**
- * The quiet list: five items on the paper ground, 216 px wide (76 collapsed), a hairline on the
+ * The quiet list: seven items on the paper ground, 216 px wide (76 collapsed), a hairline on the
  * right and nothing else. No brand tile, no wordmark, no coloured icon.
  *
- * Contract (e2e): `nav[aria-label="Primary"]` holds exactly five buttons in page order, the label is
+ * Contract (e2e): `nav[aria-label="Primary"]` holds exactly seven buttons in page order, the label is
  * the FIRST `<span>` of each button, the active one has `aria-current="page"`.
  *
  * macOS: the native traffic lights occupy x 16-68, y 18-30, so the top 48 px of the rail is an empty

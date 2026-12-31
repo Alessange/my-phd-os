@@ -30,6 +30,7 @@ import {
 import { Slider } from '@renderer/components/ui/slider'
 import { DeadlineCountdown } from '@renderer/features/conference-deadlines/components/DeadlineCountdown'
 import { useMilestones } from '@renderer/features/timeline/api'
+import { ReminderButton } from '@renderer/features/reminders/ReminderDialog'
 import { useFormat } from '@renderer/hooks/useFormat'
 import {
   useDeletePersonalDeadline,
@@ -126,6 +127,12 @@ export function PersonalDeadlineDetails({
         <SheetBody className="flex flex-col gap-8 pb-4">
           <DeadlineCountdown targetIso={deadline.deadlineAt} size="row" />
 
+          <ReminderButton
+            target={{ kind: 'personal', id: deadline.id }}
+            title={deadline.title}
+            sourceDate={deadline.deadlineAt}
+            inactive={completed || deadline.status === 'missed' || computed.remaining.isPast}
+          />
           <DualProgress
             timePercent={computed.timeProgress.clamped * 100}
             workPercent={deadline.progress}

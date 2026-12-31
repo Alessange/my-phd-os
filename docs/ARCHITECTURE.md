@@ -893,3 +893,16 @@ UPDATE`; previews wait in memory for 15 minutes behind a token. `ENTITY_TABLES` 
     `click()` accept a button laid out far outside its dialog (a click first scrolls the
     `overflow-hidden` dialog sideways). A layout rule needs a test that measures boxes, or asserts
     `toBeInViewport({ ratio: 1 })`, before anything inside the dialog is clicked.
+72. **Daily planning.** Migration 070 adds to-dos with optional local dates and a nullable link to
+    a milestone. The shell handles capture so saving a task preserves the page underneath. Day
+    groups by due date. Week uses the configured week start and display zone. The command palette
+    searches local records and limits fuzzy matching to command titles.
+73. **One-time Apple alerts.** Migration 071 keeps device-specific links out of exported backups.
+    Only an explicit action contacts Reminders. A static macOS automation script accepts JSON on
+    stdin. The main process reserves a marker before writing, serializes writes and checks the
+    marker and list before updating a reminder. Clearing a link completes the matching reminder.
+    Normal data changes and imports never send Apple events.
+74. **Time and money.** Migration 072 enforces one active focus session and stops it on completion
+    or removal of its task. A title snapshot preserves history. Day totals use actual local midnight
+    boundaries, including daylight saving transitions. Money entries store positive integer cents,
+    a currency and an income or expense direction. Totals are grouped by currency.

@@ -10,7 +10,15 @@ import type { SettingsBundle } from '../../src/shared/types/settings'
  * `userData`; the persistence tests relaunch against the same temp directory.
  */
 
-const PAGES = ['Calendar', 'Deadlines', 'Timeline', 'Habits', 'Settings'] as const
+const PAGES = [
+  'Calendar',
+  'Deadlines',
+  'Timeline',
+  'Habits',
+  'To-dos',
+  'Money',
+  'Settings'
+] as const
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
 
 const realUserData = realUserDataDir()
@@ -57,10 +65,10 @@ test('launches with the right title and no console errors, page errors or CSP vi
   expect(cspViolations).toEqual([])
 })
 
-test('sidebar lists the five pages in spec order and Calendar is the default page', async () => {
+test('sidebar lists all seven pages with Settings last and Calendar is the default page', async () => {
   const { page } = launched
   const items = sidebarItems(page)
-  await expect(items).toHaveCount(5)
+  await expect(items).toHaveCount(PAGES.length)
   const labels = await items.evaluateAll((buttons) =>
     buttons.map((button) => button.querySelector('span')?.textContent?.trim() ?? '')
   )
@@ -145,12 +153,17 @@ test('command palette opens with Mod+K, navigates, and closes with Escape', asyn
   expect(launched.pageErrors).toEqual([])
 })
 
-test('Mod+1…5 switch pages', async () => {
+test('Mod+1…7 switch pages without remapping Settings', async () => {
   const { page } = launched
-  for (const [index, label] of PAGES.entries()) {
+  for (const [index, label] of (
+    ['Calendar', 'Deadlines', 'Timeline', 'Habits', 'Settings', 'To-dos', 'Money'] as const
+  ).entries()) {
     await page.keyboard.press(`${MOD}+${index + 1}`)
     await expect(currentPageHeading(page)).toHaveText(label)
-    await expect(sidebarItems(page).nth(index)).toHaveAttribute('aria-current', 'page')
+    await expect(sidebarItems(page).nth(PAGES.indexOf(label))).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
   }
   await page.keyboard.press(`${MOD}+1`)
   await expect(currentPageHeading(page)).toHaveText('Calendar')
@@ -183,7 +196,10 @@ test('Dark theme chosen in Settings applies the dark class and survives a relaun
   await waitForShell(launched.page)
   await expect(launched.page.locator('html')).toHaveClass(/\bdark\b/)
   await expect(currentPageHeading(launched.page)).toHaveText('Settings')
-  await expect(sidebarItems(launched.page).nth(4)).toHaveAttribute('aria-current', 'page')
+  await expect(sidebarItems(launched.page).nth(PAGES.indexOf('Settings'))).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
   const restored = await settingsBundle(launched.page)
   expect(restored.settings.theme).toBe('dark')
   expect(restored.ui.lastPage).toBe('settings')

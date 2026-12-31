@@ -1,20 +1,19 @@
 # My PhD OS
 
-A desktop app for a PhD student's calendar, deadlines, milestones and habits. Everything is stored
-on your own machine in one file. No accounts, no cloud, no sync, no AI.
+Plan your day around deadlines, milestones and habits. Your calendar, tasks, focus time and
+money log live in a local database. On macOS you can send individual alerts to Apple Reminders.
 
 ![The Deadlines page](docs/images/deadlines.png)
 
 ## Install (macOS)
 
-**[Download the latest release](https://github.com/Alessange/my-phd-os/releases/latest)** and drag
-**My PhD OS** into Applications. Universal, so it runs on Apple Silicon and Intel.
+Open the universal disk image from [Releases](https://github.com/Alessange/my-phd-os/releases)
+or build it locally. Drag **My PhD OS** into Applications. It runs on Apple Silicon and Intel.
 
-The first launch is blocked with _"Apple could not verify … is free of malware"_. That only means
-the app has no paid Apple signature. To allow it, open **System Settings › Privacy & Security** and
-click **Open Anyway**.
+The macOS build uses an ad hoc signature and has no Apple notarization. macOS may block
+the first launch of a downloaded copy.
 
-To upgrade, quit the app and replace it. Your data lives outside the app, so nothing is lost.
+Before upgrading, export a backup. Quit the app and replace it. Your data lives outside the app.
 
 Windows and Linux builds are configured but have never been built or tested.
 
@@ -26,9 +25,34 @@ Windows and Linux builds are configured but have never been built or tested.
   deadlines with separate time and work progress.
 - **Timeline** — milestones as bars across a semester, a year or the whole programme.
 - **Habits** — daily and weekly tracking with streaks.
+- **To-dos** — a daily plan, weekly review and optional focus timer.
+- **Money** — manually record income and expenses. Review the net for a day, week or month in
+  one currency at a time. There is no bank connection or currency conversion.
 - **Settings** — formats, conference sources, and JSON backup and restore.
 
-Press `⌘K` for the command palette, `⌘N` to create something, `⌘1`–`⌘5` to switch pages.
+## Everyday shortcuts
+
+Press `⌘T` anywhere in the app, type a task and press Enter. In **To-dos › Day** the task goes
+on the day you're viewing. Otherwise, leave it undated or choose a due date.
+
+Use `⌘6` for To-dos and `⌘7` for Money. The original `⌘1`–`⌘5` shortcuts still work.
+Press `⌘K` to find a command, to-do or deadline and `⌘N` to create an item on the current page.
+
+Start the timer on a task and stop it from any page. It keeps counting across restarts until
+you stop it, complete the task or delete it. Link a task to a Timeline milestone to see progress
+and choose a next step in **To-dos › Week**.
+
+## iPhone reminders
+
+On a Mac, use the reminder control on a to-do, followed conference deadline or personal deadline.
+Allow My PhD OS to control Reminders when prompted. Choose an iCloud list and a time. Use the
+same Apple Account on both devices, [enable iCloud Reminders](https://support.apple.com/en-us/102484)
+and allow Reminders notifications on your iPhone.
+
+Each alert is optional and one-time. Apple Reminders gets the title, alert time and an identifier
+in the notes. Use the reminder control again to change or turn off the alert. Turning it off marks
+the Apple reminder complete. Editing, completing or deleting the local item leaves the Apple
+reminder as it was. Turn off the alert before deleting the item or manage it in Reminders.
 
 Typeface: Linux Biolinum, bundled so it works offline (SIL OFL 1.1; listed under Settings > About).
 
@@ -41,12 +65,13 @@ edited: a round the feed drops shows as **TBD** rather than a guessed date.
 
 ## Your data
 
-Everything lives in `~/Library/Application Support/my-phd-os/` (`%APPDATA%\my-phd-os\` on Windows,
-`~/.config/my-phd-os/` on Linux). The only network requests the app ever makes are to fetch the
-conference feeds you added.
+The app stores data in `~/Library/Application Support/my-phd-os/` (`%APPDATA%\my-phd-os\` on Windows,
+`~/.config/my-phd-os/` on Linux). The app fetches the conference feeds you add. Apple handles
+iCloud delivery for reminders you explicitly schedule.
 
-> **Back up now and then.** That folder is the only copy. Use **Settings › Data › Export backup**.
-> Deleting it, or uninstalling with a cleaning tool, erases everything with no undo.
+> Use **Settings › Data › Export backup**. Protect the exported JSON file. It contains private
+> data including task titles, focus history and money entries in plain text. Device-specific
+> Apple reminder links are excluded. Restoring a backup leaves existing Apple alerts in place.
 
 ## Development
 
@@ -72,8 +97,8 @@ If you run Electron by hand, prefix it with `env -u ELECTRON_RUN_AS_NODE`, or it
 
 ## Known limitations
 
-Only tested on macOS, and unsigned. Repeating events are edited as a whole series. There are no
-notifications, automatic updates or sync.
+Tested on macOS. Repeating events are edited as a whole series. App updates are manual.
+Apple Reminders handles individual alerts. The app database stays on this computer.
 
 ## More
 

@@ -1,12 +1,12 @@
 {
   "name": "my-phd-os",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "My PhD OS — a local-first desktop app for a PhD student's calendar, deadlines, long-term timeline, and habits.",
   "main": "./out/main/index.js",
   "author": "My PhD OS contributors",
   "license": "MIT",
   "private": true,
-  "homepage": "https://github.com/my-phd-os/my-phd-os",
+  "homepage": "https://github.com/Alessange/my-phd-os",
   "scripts": {
     "format": "prettier --write .",
     "lint": "eslint --cache .",

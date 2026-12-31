@@ -21,6 +21,8 @@ import CalendarPage from './pages/CalendarPage'
 import DeadlinesPage from './pages/DeadlinesPage'
 import HabitsPage from './pages/HabitsPage'
 import SettingsPage from './pages/SettingsPage'
+import MoneyPage from './pages/MoneyPage'
+import TodosPage from './pages/TodosPage'
 import TimelinePage from './pages/TimelinePage'
 
 const PAGE_COMPONENTS = {
@@ -28,6 +30,8 @@ const PAGE_COMPONENTS = {
   deadlines: DeadlinesPage,
   timeline: TimelinePage,
   habits: HabitsPage,
+  todos: TodosPage,
+  money: MoneyPage,
   settings: SettingsPage
 } as const
 

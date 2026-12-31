@@ -67,7 +67,8 @@ const countsList = (counts: BackupImportSummary['counts']): string =>
   Object.entries(counts)
     .filter(([, n]) => n > 0)
     .map(([entity, n]) => {
-      const name = entity.replace(/([A-Z])/g, ' $1').toLowerCase()
+      if (entity === 'moneyEntries') return n === 1 ? '1 money entry' : `${n} money entries`
+      const name = entity === 'todos' ? 'to-dos' : entity.replace(/([A-Z])/g, ' $1').toLowerCase()
       // Every entity name is a plural noun: "1 habit", "2 habits".
       return `${n} ${n === 1 ? name.replace(/s$/, '') : name}`
     })
@@ -192,7 +193,7 @@ export function DataSection(): React.JSX.Element {
 
       <SettingRow
         label="JSON backup"
-        description="Events, deadlines, milestones, habits, subscriptions and settings. Import shows a preview first."
+        description="Includes to-dos, focus history and money entries. Apple reminder links stay on this Mac. Keep the exported file private."
       >
         <TextAction onClick={runExport} disabled={exportBackup.isPending}>
           Export backup…
@@ -270,7 +271,8 @@ export function DataSection(): React.JSX.Element {
             {importMode === 'replace' ? (
               <p className="flex items-baseline gap-1.5 text-meta text-signal">
                 <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 translate-y-0.5" />
-                Replace deletes your current data first. Export a backup before continuing.
+                Replace deletes current data and disconnects Apple reminders. The reminders remain
+                in Apple Reminders. Export a backup first.
               </p>
             ) : (
               <p className="text-meta text-ink-2">
@@ -302,8 +304,8 @@ export function DataSection(): React.JSX.Element {
             <AlertDialogTitle>Clear all local data?</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently deletes all events, deadlines, conference snapshots, milestones,
-              habits and subscriptions from this computer. It cannot be undone, and only the
-              application data directory is affected. Export a backup first.
+              habits, to-dos, money entries, focus history and subscriptions from this computer.
+              Existing Apple reminders will remain in Apple Reminders. Export a backup first.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-1">

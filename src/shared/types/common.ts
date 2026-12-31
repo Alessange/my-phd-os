@@ -45,6 +45,6 @@ export interface CanceledResult {
 
 export type DialogResult<T> = CanceledResult | ({ canceled: false } & T)
 
-/** Entities that have countable rows (everything except the settings document). */
-export type CountableEntityName = Exclude<EntityName, 'settings'>
+/** Backup counts exclude settings documents and device-only reminder links. */
+export type CountableEntityName = Exclude<EntityName, 'settings' | 'reminderLinks'>
 export type DataCounts = Record<CountableEntityName, number>

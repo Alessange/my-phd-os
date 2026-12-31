@@ -10,6 +10,7 @@ export { ENTITY_TABLES }
 
 /** Every table holding user data, in an order that satisfies foreign keys when deleting. */
 export const USER_TABLES: readonly string[] = [
+  'apple_reminders',
   'conference_deadline_changes',
   'followed_conferences',
   'habit_completions',
@@ -19,6 +20,9 @@ export const USER_TABLES: readonly string[] = [
   'conference_snapshots',
   'conference_subscriptions',
   'calendar_sources',
+  'focus_sessions',
+  'money_entries',
+  'todos',
   'milestones',
   'habits',
   'dismissed_warnings',

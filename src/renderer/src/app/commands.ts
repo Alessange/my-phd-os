@@ -1,6 +1,7 @@
 import {
   CalendarCheck,
   Import,
+  ListChecks,
   Monitor,
   Moon,
   PanelLeft,
@@ -19,7 +20,7 @@ import { personalDeadlineCommands } from '@renderer/features/personal-deadlines/
 import { settingsCommands } from '@renderer/features/settings/commands'
 import { timelineCommands } from '@renderer/features/timeline/commands'
 import { dispatchCommand, dispatchCommandWhenMounted } from './commandBus'
-import { PAGES, useNavigation, type NavigationParams } from './navigation'
+import { CREATE_LABELS, PAGES, useNavigation, type NavigationParams } from './navigation'
 import { triggerQuickCreate } from './quickCreate'
 import { useShell } from './shell'
 
@@ -89,6 +90,38 @@ export const shellCommands: Command[] = [
     shortcut: 'mod+N',
     icon: Plus,
     run: () => triggerQuickCreate()
+  },
+  {
+    id: 'todos:day',
+    title: 'Plan today',
+    group: 'To-dos',
+    keywords: ['today', 'focus', 'day', 'plan'],
+    run: (ctx) => ctx.navigate('todos', { view: 'day' })
+  },
+  {
+    id: 'todos:week',
+    title: 'Review the week',
+    group: 'To-dos',
+    keywords: ['review', 'weekly', 'goals', 'milestones'],
+    run: (ctx) => ctx.navigate('todos', { view: 'week' })
+  },
+  {
+    id: 'money:create',
+    title: CREATE_LABELS.money,
+    group: 'Create',
+    keywords: ['income', 'expense', 'spending', 'money', 'log'],
+    run: (ctx) => ctx.navigate('money', { create: 'true' })
+  },
+  {
+    id: 'todos:create',
+    title: CREATE_LABELS.todo,
+    group: 'Create',
+    keywords: ['new', 'todo', 'task', 'follow up'],
+    shortcut: 'mod+T',
+    icon: ListChecks,
+    run: () => {
+      dispatchCommand('todos:create')
+    }
   },
   {
     id: 'import-ics',

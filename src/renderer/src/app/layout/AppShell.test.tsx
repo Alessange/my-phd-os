@@ -16,7 +16,7 @@ const reset = (page: 'calendar' | 'deadlines' | 'settings' = 'calendar'): void =
 describe('AppShell anatomy (DESIGN.md section 7)', () => {
   beforeEach(() => reset())
 
-  it('keeps the Primary nav contract: five buttons, label in the first span, aria-current on the active one', async () => {
+  it('keeps the Primary nav contract: seven buttons, label in the first span, aria-current on the active one', async () => {
     renderWithProviders(<AppShell>content</AppShell>)
     const nav = await screen.findByRole('navigation', { name: 'Primary' })
     const buttons = within(nav).getAllByRole('button')
@@ -25,6 +25,8 @@ describe('AppShell anatomy (DESIGN.md section 7)', () => {
       'Deadlines',
       'Timeline',
       'Habits',
+      'To-dos',
+      'Money',
       'Settings'
     ])
     expect(buttons[0]).toHaveAttribute('aria-current', 'page')

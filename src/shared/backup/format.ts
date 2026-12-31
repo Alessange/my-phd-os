@@ -4,7 +4,7 @@ import type { CountableEntityName, DataCounts, IsoInstant } from '../types/commo
  * JSON backup envelope (spec §17 "Export full JSON backup"). The backup is a lossless, table-level
  * dump of every user-data table so ids and cross-links (deadline ↔ event, deadline → milestone)
  * survive a round trip exactly. Device-specific rows are excluded: the `window` settings document
- * and `app_meta`.
+ * and `app_meta`, along with Apple Reminders identifiers and markers.
  */
 
 export const BACKUP_FORMAT = 'my-phd-os-backup' as const
@@ -25,7 +25,7 @@ export interface BackupFile {
   tables: Partial<Record<BackupTableName, BackupRow[]>>
 }
 
-/** Table behind each countable entity (the `settings` document is not a countable entity). */
+/** Table behind each countable entity. */
 export const ENTITY_TABLES: Readonly<Record<CountableEntityName, string>> = {
   calendarEvents: 'calendar_events',
   calendarSources: 'calendar_sources',
@@ -37,6 +37,9 @@ export const ENTITY_TABLES: Readonly<Record<CountableEntityName, string>> = {
   milestones: 'milestones',
   habits: 'habits',
   habitCompletions: 'habit_completions',
+  todos: 'todos',
+  moneyEntries: 'money_entries',
+  focusSessions: 'focus_sessions',
   dismissedWarnings: 'dismissed_warnings'
 }
 
@@ -48,6 +51,9 @@ export const BACKUP_TABLES = [
   'settings',
   'habits',
   'milestones',
+  'todos',
+  'money_entries',
+  'focus_sessions',
   'calendar_sources',
   'conference_subscriptions',
   'conference_snapshots',

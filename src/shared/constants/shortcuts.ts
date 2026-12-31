@@ -4,6 +4,7 @@ import type { PageId } from '../types/settings'
 export type AppCommandId =
   | 'openCommandPalette'
   | 'quickCreate'
+  | 'addTodo'
   | 'importIcs'
   | 'openSettings'
   | 'goToPage'
@@ -30,7 +31,9 @@ export const PAGE_SHORTCUT_ORDER: readonly PageId[] = [
   'deadlines',
   'timeline',
   'habits',
-  'settings'
+  'settings',
+  'todos',
+  'money'
 ]
 
 export const SHORTCUTS: readonly Shortcut[] = [
@@ -51,6 +54,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: 'Create (context-aware)',
     scope: 'global',
     accelerator: 'CommandOrControl+N'
+  },
+  {
+    id: 'add-todo',
+    key: 'T',
+    modifier: 'mod',
+    command: 'addTodo',
+    description: 'Add to-do from any page',
+    scope: 'global',
+    accelerator: 'CommandOrControl+T'
   },
   {
     id: 'import-ics',
@@ -76,7 +88,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     modifier: 'mod',
     command: 'goToPage',
     args: { page },
-    description: `Go to ${page.charAt(0).toUpperCase()}${page.slice(1)}`,
+    description:
+      page === 'todos' ? 'Go to To-dos' : `Go to ${page.charAt(0).toUpperCase()}${page.slice(1)}`,
     scope: 'global',
     accelerator: `CommandOrControl+${index + 1}`
   })),

@@ -87,9 +87,9 @@ export function AboutSection(): React.JSX.Element {
 
       <Block title="Where your data lives">
         <p>
-          Everything is stored in a single SQLite database in the application data directory on this
-          computer: no account, no cloud copy, no telemetry. Export a backup or open the directory
-          from Settings › Data.
+          Your records live in a SQLite database on this computer. Export a backup from Settings ›
+          Data. If you choose Apple Reminders, the title, time and a link identifier are sent to the
+          selected list. That account may sync them to your other devices.
         </p>
       </Block>
 

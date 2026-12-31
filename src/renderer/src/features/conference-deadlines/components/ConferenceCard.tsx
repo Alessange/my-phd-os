@@ -9,6 +9,7 @@ import { ZonedTime } from '@renderer/components/common/ZonedTime'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/progress'
 import { StatusMark } from '@renderer/components/ui/status-mark'
+import { ReminderButton } from '@renderer/features/reminders/ReminderDialog'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { cn } from '@renderer/lib/utils'
 import { DeadlineCountdown } from './DeadlineCountdown'
@@ -122,6 +123,17 @@ export function ConferenceCard({
         </div>
       )}
 
+      <ReminderButton
+        target={{ kind: 'conference', id: item.id }}
+        title={item.title}
+        sourceDate={item.deadlineAt}
+        inactive={
+          !followed ||
+          tbd ||
+          item.status !== 'upcoming' ||
+          Date.parse(item.deadlineAt ?? '') <= Date.parse(nowIso)
+        }
+      />
       <dl className="flex flex-col border-b border-line">
         <Field label="Deadline">
           {item.deadlineAt && !tbd ? (

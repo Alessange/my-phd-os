@@ -214,6 +214,16 @@ describe('ConferenceDeadlinesTab', () => {
     expect(screen.getByTestId('refresh-indicator')).toHaveTextContent('CCF Deadlines list updated')
   })
 
+  it('opens the sheet from the timeline marker even when its label does not fit', async () => {
+    renderWithProviders(<ConferenceDeadlinesTab />)
+    const marker = await screen.findByRole('button', { name: 'NeurIPS 2027 on the timeline' })
+    expect(marker).toHaveAttribute('tabIndex', '-1')
+    expect(marker.title).toContain('NeurIPS 2027')
+    await user.click(marker)
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByRole('heading', { name: 'NeurIPS 2027' })).toBeInTheDocument()
+  })
+
   it('opens the details sheet from a row and adds the conference to the calendar', async () => {
     renderWithProviders(<ConferenceDeadlinesTab />)
     await user.click(await screen.findByRole('button', { name: 'NeurIPS 2027' }))
@@ -314,7 +324,7 @@ describe('ConferenceDeadlinesTab', () => {
     // Added moments ago: nothing has elapsed yet, and the row says so in words.
     const chiBar = within(chi).getByRole('progressbar')
     expect(Number(chiBar.getAttribute('aria-valuenow'))).toBe(0)
-    expect(within(chi).getByText('0% of the way there')).toBeInTheDocument()
+    expect(within(chi).getByText('0% of time elapsed since following')).toBeInTheDocument()
 
     // Followed five days ago with thirty days to run: about a seventh of the way along, and
     // crucially neither pinned at nought nor at full.
@@ -323,7 +333,9 @@ describe('ConferenceDeadlinesTab', () => {
     )
     expect(neuripsValue).toBeGreaterThan(0)
     expect(neuripsValue).toBeLessThan(100)
-    expect(within(neurips).getByText(`${neuripsValue}% of the way there`)).toBeInTheDocument()
+    expect(
+      within(neurips).getByText(`${neuripsValue}% of time elapsed since following`)
+    ).toBeInTheDocument()
 
     // No announced date means nothing to measure, rather than a fabricated bar.
     expect(within(icml).queryByRole('progressbar')).not.toBeInTheDocument()

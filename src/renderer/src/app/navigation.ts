@@ -1,4 +1,13 @@
-import { CalendarDays, Repeat, Route, Settings, Timer, type LucideIcon } from 'lucide-react'
+import {
+  CalendarDays,
+  ListChecks,
+  Wallet,
+  Repeat,
+  Route,
+  Settings,
+  Timer,
+  type LucideIcon
+} from 'lucide-react'
 import { create } from 'zustand'
 import type { DeadlinesTab, LaunchPage, PageId } from '@shared/types/settings'
 import { persistUi } from '@renderer/hooks/useSettings'
@@ -15,14 +24,16 @@ export const CREATE_LABELS = {
   conference: 'Add conference',
   personalDeadline: 'Add personal deadline',
   milestone: 'Add milestone',
-  habit: 'Create habit'
+  habit: 'Create habit',
+  todo: 'Add to-do',
+  money: 'Add entry'
 } as const
 
 export interface PageDefinition {
   id: PageId
   label: string
   icon: LucideIcon
-  /** 1-based index used by the `mod+1…5` shortcuts. */
+  /** 1-based index used by the `mod+1…7` shortcuts. */
   shortcutIndex: number
   /** Noun for what quick-create makes (`event`); undefined when the page creates nothing. */
   createLabel?: string
@@ -34,7 +45,7 @@ export interface PageDefinition {
   createActionLabel?: string
 }
 
-/** Sidebar order is fixed by the spec (§1). */
+/** Keep Settings last while preserving the original five keyboard shortcuts. */
 export const PAGES: readonly PageDefinition[] = [
   {
     id: 'calendar',
@@ -67,6 +78,22 @@ export const PAGES: readonly PageDefinition[] = [
     shortcutIndex: 4,
     createLabel: 'Habit',
     createActionLabel: CREATE_LABELS.habit
+  },
+  {
+    id: 'todos',
+    label: 'To-dos',
+    icon: ListChecks,
+    shortcutIndex: 6,
+    createLabel: 'To-do',
+    createActionLabel: CREATE_LABELS.todo
+  },
+  {
+    id: 'money',
+    label: 'Money',
+    icon: Wallet,
+    shortcutIndex: 7,
+    createLabel: 'Entry',
+    createActionLabel: CREATE_LABELS.money
   },
   { id: 'settings', label: 'Settings', icon: Settings, shortcutIndex: 5 }
 ]

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { AppErrorCode } from '../types/common'
-import { isoInstantSchema } from '../schemas/common'
+import { createMoneyEntryInputSchema } from '../schemas/activity'
+import { idSchema, isoDateSchema, isoInstantSchema, titleSchema } from '../schemas/common'
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -11,6 +12,56 @@ import {
 
 const cellSchema = z.union([z.string(), z.number(), z.null()])
 const rowSchema = z.record(z.string().min(1).max(200), cellSchema)
+
+// Backups contain SQLite rows, so the camel-case IPC schemas cannot be applied directly here.
+const todoRowsSchema = z.array(
+  z.strictObject({
+    id: idSchema,
+    title: titleSchema,
+    due_date: isoDateSchema.nullable(),
+    linked_milestone_id: idSchema.nullable().optional(),
+    completed_at: isoInstantSchema.nullable(),
+    created_at: isoInstantSchema,
+    updated_at: isoInstantSchema
+  })
+)
+
+const money = createMoneyEntryInputSchema.shape
+const moneyRowsSchema = z.array(
+  z.strictObject({
+    id: idSchema,
+    kind: money.kind,
+    amount_cents: money.amountCents,
+    currency: money.currency,
+    date: money.date,
+    note: money.note,
+    created_at: isoInstantSchema
+  })
+)
+
+// Local focus timestamps use millisecond UTC precision for exact SQL ordering.
+const focusInstant = z.iso.datetime({ precision: 3 })
+const focusRowsSchema = z
+  .array(
+    z
+      .strictObject({
+        id: idSchema,
+        todo_id: idSchema.nullable(),
+        title: titleSchema,
+        started_at: focusInstant,
+        ended_at: focusInstant.nullable()
+      })
+      .refine((row) =>
+        row.ended_at === null ? row.todo_id !== null : row.ended_at >= row.started_at
+      )
+  )
+  .refine((rows) => rows.filter((row) => row.ended_at === null).length <= 1)
+
+const tableSchemas = {
+  todos: todoRowsSchema,
+  money_entries: moneyRowsSchema,
+  focus_sessions: focusRowsSchema
+}
 
 const envelopeSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
@@ -64,7 +115,14 @@ export const validateBackup = (raw: unknown, currentSchemaVersion: number): Back
   const warnings: string[] = []
   const tables: BackupFile['tables'] = {}
   for (const [name, rows] of Object.entries(parsed.data.tables)) {
-    if (isBackupTableName(name)) tables[name] = rows as BackupRow[]
+    if (name === 'todos' || name === 'money_entries' || name === 'focus_sessions') {
+      const result = tableSchemas[name].safeParse(rows)
+      if (!result.success) {
+        const field = [name, ...result.error.issues[0].path].join('.')
+        return { ok: false, code: 'INVALID_BACKUP', message: `Invalid backup data (${field})` }
+      }
+      tables[name] = result.data
+    } else if (isBackupTableName(name)) tables[name] = rows as BackupRow[]
     else warnings.push(`Ignored unknown table "${name}" (${rows.length} rows)`)
   }
   if (schemaVersion < currentSchemaVersion) {

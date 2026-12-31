@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useNavigation } from '@renderer/app/navigation'
 import { useShell } from '@renderer/app/shell'
 import { PageActionProvider } from '@renderer/components/common/PageAction'
+import { QuickTodo } from '@renderer/features/todos/TodoForm'
 import { useSettings } from '@renderer/hooks/useSettings'
 import { toastError } from '@renderer/lib/toast'
 import { CommandPalette } from './CommandPalette'
@@ -44,6 +45,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
           </main>
         </div>
         <CommandPalette />
+        <QuickTodo />
       </div>
     </PageActionProvider>
   )

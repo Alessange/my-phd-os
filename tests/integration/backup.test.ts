@@ -19,6 +19,7 @@ import * as milestones from '../../src/main/database/repositories/milestones'
 import * as personal from '../../src/main/database/repositories/personalDeadlines'
 import * as settings from '../../src/main/database/repositories/settings'
 import * as warnings from '../../src/main/database/repositories/dismissedWarnings'
+import * as todos from '../../src/main/database/repositories/todos'
 import {
   PREVIEW_TTL_MS,
   applyBackup,
@@ -219,6 +220,60 @@ describe('JSON backup (spec §17, §25)', () => {
       expect.objectContaining({ code: 'INVALID_BACKUP' })
     )
     expect(dataCounts(db)).toEqual(before)
+  })
+
+  it('restores dated, completed and undated to-dos and rejects malformed dates at preview', () => {
+    const { milestoneId } = seed()
+    const review = todos.createTodo(db, {
+      title: 'Review draft',
+      dueDate: '2027-01-31',
+      linkedMilestoneId: milestoneId
+    })
+    const done = todos.updateTodo(db, { id: review.id, completed: true })
+    const follow = todos.createTodo(db, { title: 'Follow up' })
+    const backup = collectBackup(db, {
+      appVersion: '0.2.0',
+      exportedAt: '2027-01-03T10:00:00.000Z'
+    })
+    const path = join(dir, 'todos.json')
+    writeBackupFile(path, backup)
+    const read = readBackupFile(path, currentSchemaVersion(db))
+    expect(read.ok).toBe(true)
+    if (!read.ok) return
+    clearAllUserData(db)
+    expect(applyBackup(db, read.backup, 'replace').todos).toBe(2)
+    expect(todos.listTodos(db)).toEqual([follow, done])
+
+    expect(todos.getTodo(db, review.id).linkedMilestoneId).toBe(milestoneId)
+    backup.tables.todos![0].due_date = '2027-02-30'
+    writeBackupFile(path, backup)
+    expect(readBackupFile(path, currentSchemaVersion(db))).toMatchObject({
+      ok: false,
+      code: 'INVALID_BACKUP'
+    })
+    expect(todos.listTodos(db)).toEqual([follow, done])
+  })
+
+  it('imports a 0.1.3 backup without a todos table, preserving newer work on merge', () => {
+    const ids = seed()
+    const backup = collectBackup(db, {
+      appVersion: '0.1.3',
+      exportedAt: '2026-09-05T10:00:00.000Z'
+    })
+    backup.schemaVersion = 1
+    delete backup.tables.todos
+    delete backup.tables.money_entries
+    delete backup.tables.focus_sessions
+    const path = join(dir, 'old.json')
+    writeBackupFile(path, backup)
+    const read = readBackupFile(path, currentSchemaVersion(db))
+    expect(read.ok).toBe(true)
+    if (!read.ok) return
+    clearAllUserData(db)
+    const local = todos.createTodo(db, { title: 'Local to-do' })
+    expect(applyBackup(db, read.backup, 'merge').todos).toBe(0)
+    expect(todos.listTodos(db)).toEqual([local])
+    expect(personal.getPersonalDeadline(db, ids.deadlineId).title).toBe('Submit proposal draft')
   })
 
   it('hands a preview to commit exactly once and expires it', () => {

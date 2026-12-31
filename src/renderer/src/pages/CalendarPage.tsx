@@ -54,6 +54,8 @@ import {
   type Occurrence
 } from '@renderer/features/calendar/lib/occurrences'
 import { TodayHabitsCompact } from '@renderer/features/habits/components/TodayHabitsCompact'
+import { TodoList } from '@renderer/features/todos/TodoList'
+import { useTodos } from '@renderer/features/todos/queries'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { useNow } from '@renderer/hooks/useNow'
 import { useSettings } from '@renderer/hooks/useSettings'
@@ -99,6 +101,26 @@ function PanelSection({
       {children}
     </section>
   )
+}
+
+function DueTodos({ todayKey }: { todayKey: string }): React.JSX.Element | null {
+  const dueTodos = (useTodos().data ?? []).filter(
+    (todo) => !todo.completedAt && todo.dueDate && todo.dueDate <= todayKey
+  )
+  return dueTodos.length ? (
+    <PanelSection title="To-dos" count={String(dueTodos.length)}>
+      <TodoList items={dueTodos.slice(0, 4)} today={todayKey} compact />
+      {dueTodos.length > 4 && (
+        <button
+          type="button"
+          className="link-quiet self-start text-sm"
+          onClick={() => useNavigation.getState().navigate('todos')}
+        >
+          View all to-dos
+        </button>
+      )}
+    </PanelSection>
+  ) : null
 }
 
 /**
@@ -439,6 +461,7 @@ export default function CalendarPage(): React.JSX.Element {
             onOpen={onEventClick}
           />
         </PanelSection>
+        <DueTodos todayKey={todayKey} />
         <PanelSection title="Nearest deadline">
           <NearestDeadlines />
         </PanelSection>

@@ -172,7 +172,7 @@ function ConferenceRow({
           )}
           {percent !== undefined && !passed && (
             <span className={cn(lead ? 'text-meta text-ink-3' : 'sr-only')}>
-              {percent}% of the way there
+              {percent}% of time elapsed since following
             </span>
           )}
         </span>
@@ -347,47 +347,39 @@ function Axis({
         const passed = item.status === 'passed'
         const rightEdge = anchor === 'end'
         return (
-          <span key={item.id}>
+          <button
+            key={item.id}
+            type="button"
+            tabIndex={-1}
+            onClick={() => onOpen(item)}
+            title={`${item.title} · ${format.formatDateTimeWithZone(item.deadlineAt as string)}`}
+            aria-label={`${item.title} on the timeline`}
+            data-conference-id={item.id}
+            className="group/point absolute top-[28px] size-[16px] -translate-x-1/2 -translate-y-1/2"
+            style={{ left: `${fraction * 100}%` }}
+          >
             <span
               aria-hidden="true"
               className={cn(
-                'absolute top-[28px] size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full',
+                'absolute top-1/2 left-1/2 size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full group-hover/point:ring-2 group-hover/point:ring-edge group-hover/point:ring-offset-2 group-hover/point:ring-offset-background',
                 passed ? 'border border-ink-3 bg-background' : 'bg-ink'
               )}
-              style={{ left: `${fraction * 100}%` }}
             />
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => onOpen(item)}
-              title={`${item.title} · ${format.formatDateTime(item.deadlineAt as string)}`}
-              aria-label={`${item.title} on the timeline`}
-              data-conference-id={item.id}
-              className={cn(
-                'text-meta whitespace-nowrap',
-                passed ? 'text-ink-3' : 'text-ink-2',
-                // No room for a name: the dot stays, the name is still spoken and in the tooltip.
-                hidden
-                  ? 'sr-only'
-                  : cn(
-                      'absolute',
-                      lane === 0 ? 'top-[4px]' : 'top-[33px]',
-                      rightEdge ? '-translate-x-full pr-0.5' : 'pl-0.5',
-                      maxWidth !== null && 'overflow-hidden text-ellipsis'
-                    )
-              )}
-              style={
-                hidden
-                  ? undefined
-                  : {
-                      left: `calc(${fraction * 100}% ${rightEdge ? '+ 4px' : '- 4px'})`,
-                      maxWidth: maxWidth ?? undefined
-                    }
-              }
-            >
-              {item.conferenceName ?? item.title}
-            </button>
-          </span>
+            {!hidden && (
+              <span
+                className={cn(
+                  'text-meta absolute whitespace-nowrap group-hover/point:underline',
+                  passed ? 'text-ink-3' : 'text-ink-2',
+                  lane === 0 ? '-top-[16px]' : 'top-[13px]',
+                  rightEdge ? 'right-[4px] pr-0.5' : 'left-[4px] pl-0.5',
+                  maxWidth !== null && 'overflow-hidden text-ellipsis'
+                )}
+                style={{ maxWidth: maxWidth ?? undefined }}
+              >
+                {item.conferenceName ?? item.title}
+              </span>
+            )}
+          </button>
         )
       })}
     </div>

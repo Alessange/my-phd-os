@@ -10,7 +10,15 @@ import { launchApp, settle, waitForShell, type LaunchedApp } from './helpers/lau
  */
 
 const SCREENSHOT_DIR = resolve('tests/e2e/__screenshots__')
-const PAGES = ['Calendar', 'Deadlines', 'Timeline', 'Habits', 'Settings'] as const
+const PAGES = [
+  'Calendar',
+  'Deadlines',
+  'Timeline',
+  'Habits',
+  'To-dos',
+  'Money',
+  'Settings'
+] as const
 const THEMES = ['light', 'dark'] as const
 
 let launched: LaunchedApp
