@@ -1,9 +1,8 @@
 /*
  * FullCalendar 6 restyled to the "editorial, calmer" design (DESIGN.md 8.3).
  *
- * Neutral ink-wash only: an event is a 5% ink fill with a 2 px ink rule, never a hue. The stored
- * source colour is shown as a 6 px dot in the Calendars menu, nowhere on the grid. Everything reads
- * the raw tokens (`--ink`, `--line`, ...), which flip with the theme. This file stays outside any
+ * Local events keep the ink rule. Connected calendars add a narrow source accent.
+ * Theme colors use the raw tokens (`--ink`, `--line`, ...), which flip with the theme. This file stays outside any
  * `@layer`: FullCalendar injects an unlayered stylesheet and an unlayered rule beats a layered one.
  * Sizes are the six roles of the type scale (13 meta, 15 body, 28 title).
  */
@@ -108,7 +107,7 @@
 
 /* ---- time axis and hour lines ----------------------------------------------------------------- */
 .fc .fc-timegrid-slot {
-  height: 21px; /* 42 px per hour */
+  height: 28px; /* room for meeting names in overlapping columns */
 }
 
 .fc .fc-timegrid-slot-minor {
@@ -527,5 +526,77 @@
 @media (prefers-reduced-motion: reduce) {
   .fc .fc-event {
     transition: none;
+  }
+}
+
+/* Connected sources share a small colour vocabulary across grid, agenda and comparison. */
+.calendar-tone-teal {
+  --source-hue: oklch(0.55 0.092 185);
+}
+.calendar-tone-blue {
+  --source-hue: oklch(0.56 0.12 254);
+}
+.calendar-tone-plum {
+  --source-hue: oklch(0.57 0.12 301);
+}
+.calendar-tone-amber {
+  --source-hue: oklch(0.63 0.12 66);
+}
+.calendar-tone-sage {
+  --source-hue: oklch(0.56 0.107 135);
+}
+.calendar-tone-slate {
+  --source-hue: oklch(0.57 0.065 220);
+}
+.calendar-tone-berry {
+  --source-hue: oklch(0.57 0.12 346);
+}
+
+.fc .fc-event[class*='calendar-tone-'] {
+  --event-rule: var(--source-hue);
+  --event-fill: color-mix(in oklab, var(--source-hue) 13%, var(--paper));
+}
+.fc .fc-event.calendar-overlap {
+  box-shadow: inset 0 2px 0 color-mix(in oklch, var(--signal) 82%, var(--paper));
+}
+.fc .cal-source {
+  font-size: 13px;
+  line-height: 17px;
+  color: color-mix(in oklab, var(--source-hue) 44%, var(--ink));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.fc .fc-timegrid-event .cal-source {
+  display: none;
+}
+@container (min-height: 76px) {
+  .fc .fc-timegrid-event .cal-source {
+    display: block;
+  }
+  .fc .fc-timegrid-event[class*='calendar-tone-'] .cal-ev-title {
+    -webkit-line-clamp: 2;
+  }
+}
+@container (width < 75px) {
+  .fc .fc-timegrid-event .fc-event-main {
+    padding-inline: 3px;
+  }
+  .fc .cal-ev-title {
+    font-size: 13px;
+    line-height: 16px;
+  }
+}
+@container (width < 88px) {
+  .fc .fc-timegrid-event .cal-ev-time {
+    display: none;
+  }
+  .fc .fc-timegrid-event .cal-ev-title {
+    -webkit-line-clamp: 3;
+  }
+}
+@container (width < 88px) and (height >= 76px) {
+  .fc .fc-timegrid-event[class*='calendar-tone-'] .cal-ev-title {
+    -webkit-line-clamp: 3;
   }
 }

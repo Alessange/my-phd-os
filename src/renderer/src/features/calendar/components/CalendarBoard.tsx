@@ -82,10 +82,11 @@ const renderEventContent = (arg: EventContentArg): React.ReactNode => {
   const title = (
     <span className="cal-ev-title">
       {props.cancelled && <span className="sr-only">Cancelled: </span>}
-      {props.sourceManaged && (
+      {props.conflict && <span className="sr-only">Schedule conflict. </span>}
+      {props.sourceManaged && !props.source && (
         <>
           <Lock className="cal-glyph" aria-hidden="true" />
-          <span className="sr-only">Managed by a subscription: </span>
+          <span className="sr-only">Read-only: </span>
         </>
       )}
       {props.recurring && (
@@ -94,14 +95,29 @@ const renderEventContent = (arg: EventContentArg): React.ReactNode => {
           <span className="sr-only">Repeats: </span>
         </>
       )}
+      {props.invited && <span className="sr-only">Awaiting reply. </span>}
       {arg.event.title}
     </span>
   )
   // The agenda prints the time in its own column.
-  if (arg.view.type.startsWith('list')) return title
+  if (arg.view.type.startsWith('list'))
+    return (
+      <div className="flex items-center justify-between gap-4">
+        {title}
+        {props.source && <span className="cal-source">{props.source}</span>}
+      </div>
+    )
   const time = arg.timeText && !arg.event.allDay ? arg.timeText : undefined
-  // Month rows and all-day marks ellipsise: the tooltip carries the full title (and the time).
-  const tooltip = time ? `${time} ${arg.event.title}` : arg.event.title
+  // Month rows and all-day marks ellipsise. The tooltip carries the full title and time.
+  const tooltip = [
+    props.conflict ? 'Conflict' : undefined,
+    props.invited ? 'Invitation' : undefined,
+    props.source,
+    time,
+    arg.event.title
+  ]
+    .filter(Boolean)
+    .join(' · ')
   if (arg.view.type.startsWith('dayGrid')) {
     return (
       <div className="cal-ev" title={tooltip}>
@@ -113,6 +129,7 @@ const renderEventContent = (arg: EventContentArg): React.ReactNode => {
   return (
     <div className="cal-ev" title={tooltip}>
       {title}
+      {props.source && <span className="cal-source">{props.source}</span>}
       {time && <div className="cal-ev-time">{time}</div>}
     </div>
   )
@@ -176,6 +193,7 @@ export function CalendarBoard({
         selectable
         selectMirror
         unselectAuto
+        slotEventOverlap={false}
         editable
         eventResizableFromStart
         dayMaxEvents={3}

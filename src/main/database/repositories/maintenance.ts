@@ -46,6 +46,7 @@ export const clearAllUserData = (db: DatabaseSync): void => {
   transaction(db, () => {
     for (const table of USER_TABLES) {
       if (table === 'settings') db.exec(`DELETE FROM settings WHERE key <> 'window'`)
+      else if (table === 'app_meta') db.exec("DELETE FROM app_meta WHERE key <> 'voiceBudget'")
       else db.exec(`DELETE FROM ${table}`)
     }
   })

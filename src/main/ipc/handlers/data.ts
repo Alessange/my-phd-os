@@ -4,6 +4,7 @@ import { app } from 'electron'
 import { countsOf, defaultBackupFileName } from '@shared/backup/format'
 import { AppError } from '@shared/errors'
 import { CLEAR_ALL_DATA_CONFIRMATION, type StorageInfo } from '@shared/types/data'
+import { storeKey } from '../../assistant/cloud'
 import { clearAllUserData, dataCounts } from '../../database/repositories/maintenance'
 import { recordLaunch } from '../../database/repositories/appMeta'
 import {
@@ -79,11 +80,12 @@ export const dataHandlers = {
     return { imported }
   },
 
-  'data:clearAllData': ({ confirmation }, ctx) => {
+  'data:clearAllData': async ({ confirmation }, ctx) => {
     if (confirmation !== CLEAR_ALL_DATA_CONFIRMATION) {
       throw new AppError('VALIDATION', `Type "${CLEAR_ALL_DATA_CONFIRMATION}" to confirm`)
     }
     const before = dataCounts(ctx.db)
+    await storeKey(ctx.paths.userData, null)
     clearAllUserData(ctx.db)
     recordLaunch(ctx.db, app.getVersion(), ctx.now())
     logger.info('[data] cleared all user data', before)

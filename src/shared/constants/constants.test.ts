@@ -58,6 +58,7 @@ describe('shortcuts', () => {
     expect(ids).toEqual([
       'command-palette',
       'quick-create',
+      'voice',
       'add-todo',
       'import-ics',
       'settings',

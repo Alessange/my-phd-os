@@ -42,7 +42,51 @@ Start the timer on a task and stop it from any page. It keeps counting across re
 you stop it, complete the task or delete it. Link a task to a Timeline milestone to see progress
 and choose a next step in **To-dos › Week**.
 
+## One calendar on the Mac
+
+Use **Settings › General › Connect Apple Calendar**. macOS requires Full Access for reading
+calendar events. My PhD OS uses read-only EventKit calls. Select specific calendars or choose
+**All calendars** to include future accounts. Use **Manage › Edit labels** to give work or school
+calendars short names. Add an account in [Apple Calendar](https://support.apple.com/guide/calendar/icl4308d6701/mac)
+first if it is missing from this Mac.
+
+The calendar checks for changes once a minute while open and on returning to the window.
+The grid uses the selected dates. The invitation list also includes the next two weeks.
+Pending invites appear when the source exposes them through EventKit. Reply in Apple Calendar.
+A standalone email attachment can be dropped on the Calendar page as an `.ics` file.
+
+Select a source above the grid to focus on it. **Conflicts** compares busy intervals across
+calendars even when a filter hides one. All-day entries, free events and cancelled meetings are
+excluded. Copies with a matching provider identifier and identical times share a single entry.
+Different providers can assign different identifiers to the same meeting.
+
+Connected events are read live. They stay out of the local database, portable backups and exports.
+Events created in My PhD OS remain local. Disconnecting stops the live view and leaves the original
+calendars untouched.
+
+## Speak instead of typing
+
+On macOS, press `⌘J` or click **Speak**, grant microphone access, then speak when listening
+starts. Pause or press `⌘J` again. Review and save the proposed actions. Select Mandarin or English
+in **Settings › General › Voice settings**. The first use can download an Apple speech model.
+
+Try “What should I do today?”, “Remind me in ten minutes to take a break”, “Add a task to
+revise the abstract tomorrow”, or “Schedule a lab meeting tomorrow from 9 am to 10 am”.
+The brief combines a suggested task, meetings, conflicts and deadlines on this Mac.
+
+Common requests work locally. To interpret other instructions, add a Beijing Bailian API key
+in Voice settings. **Ask Qwen** sends only the displayed transcript, local time and default
+currency with the extraction instructions to Qwen Plus. Audio stays local. An encrypted key
+file is protected by macOS Keychain through Electron safeStorage. Remove it in Voice settings.
+The app estimates its own usage against a monthly ¥30 limit in Beijing time, at ¥0.80 input
+and ¥2 output per million tokens. Check the [provider's prices](https://help.aliyun.com/zh/model-studio/qwen-plus)
+and bill for actual costs.
+
 ## iPhone reminders
+
+To verify setup, open **Settings › General › iPhone notifications › Check connection**.
+Select an iCloud list and click **Send test** once. The app reads the scheduled alert back from
+Reminders on this Mac. Check the phone separately for delivery two minutes later.
 
 On a Mac, use the reminder control on a to-do, followed conference deadline or personal deadline.
 Allow My PhD OS to control Reminders when prompted. Choose an iCloud list and a time. Use the
@@ -75,7 +119,7 @@ iCloud delivery for reminders you explicitly schedule.
 
 ## Development
 
-Needs Node 24+ and npm 10+. Nothing else.
+Needs Node 24+ and npm 10+. Building the native macOS helpers requires Swift and macOS SDK 26 or newer.
 
 ```sh
 npm install

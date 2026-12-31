@@ -6,7 +6,10 @@ import { PageHeader } from '@renderer/components/common/PageHeader'
 import { AboutSection } from '@renderer/features/settings/components/AboutSection'
 import { ConferenceSubscriptionsSection } from '@renderer/features/settings/components/ConferenceSubscriptionsSection'
 import { DataSection } from '@renderer/features/settings/components/DataSection'
+import { CalendarConnection } from '@renderer/features/settings/components/CalendarConnection'
+import { VoiceOptions } from '@renderer/features/voice/VoiceOptions'
 import { GeneralSection } from '@renderer/features/settings/components/GeneralSection'
+import { NotificationSection } from '@renderer/features/settings/components/NotificationSection'
 import { RefreshSettings } from '@renderer/features/settings/components/RefreshSettings'
 import { cn } from '@renderer/lib/utils'
 
@@ -117,6 +120,9 @@ export default function SettingsPage(): React.JSX.Element {
       </nav>
       <div ref={contentRef} className="flex max-w-[780px] min-w-0 flex-col gap-12">
         <Section id="general" title="General">
+          <CalendarConnection />
+          <NotificationSection />
+          <VoiceOptions />
           <GeneralSection />
         </Section>
         <Section id="subscriptions" title="Conference Subscriptions">

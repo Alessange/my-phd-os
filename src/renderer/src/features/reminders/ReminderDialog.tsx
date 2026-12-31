@@ -88,6 +88,7 @@ export function ReminderButton({
 }
 
 interface DialogProps extends Source {
+  initialAt?: string
   close: () => void
 }
 
@@ -126,6 +127,7 @@ function ScheduleForm({
   sourceDate,
   inactive,
   link,
+  initialAt,
   close
 }: DialogProps & { link?: ReminderLink }): React.JSX.Element {
   const format = useFormat()
@@ -136,7 +138,9 @@ function ScheduleForm({
     !inactive &&
     (target.kind === 'todo' || Boolean(deadline && Date.parse(deadline) > Date.parse(now)))
   const options = suggestions(target.kind, sourceDate, now, format.zone)
-  const [selected, setSelected] = useState<string | undefined>(() => link?.at ?? options[0]?.at)
+  const [selected, setSelected] = useState<string | undefined>(
+    () => link?.at ?? initialAt ?? options[0]?.at
+  )
   const [local, setLocal] = useState(() => (selected ? localMinute(selected, format.zone) : ''))
   const [choice, setChoice] = useState('')
   const lists = useQuery({

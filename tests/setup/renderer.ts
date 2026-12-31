@@ -32,6 +32,7 @@ export const registerDefaultResponses = (): void => {
   })
   windowApi.respond('app:getInfo', TEST_APP_INFO)
   windowApi.respond('app:log', { ok: true })
+  windowApi.respond('calendar:connection', { mode: 'off', ids: [] })
   windowApi.respond('todos:list', [])
   windowApi.respond('focus:list', [])
   windowApi.respond('money:list', [])

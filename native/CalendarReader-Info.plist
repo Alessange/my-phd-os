@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>My PhD OS Calendar</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.myphdos.app.calendar</string>
+    <key>CFBundleExecutable</key>
+    <string>CalendarReader</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Show events and invitations from the calendars you select. My PhD OS only reads your calendars.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Show events and invitations from the calendars you select. My PhD OS only reads your calendars.</string>
+</dict>
+</plist>

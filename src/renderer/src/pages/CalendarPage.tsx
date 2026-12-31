@@ -1,3 +1,6 @@
+import { ScheduleReview } from '@renderer/features/calendar/components/ScheduleReview'
+import { unifyOccurrences, findConflicts } from '@renderer/features/calendar/lib/conflicts'
+import { sourceName } from '@renderer/features/calendar/lib/source'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useMemo, useState, type DragEvent } from 'react'
 import { EMPTY_STATES } from '@shared/constants/emptyStates'
@@ -165,16 +168,26 @@ export default function CalendarPage(): React.JSX.Element {
   const sourceList = sources.data ?? NO_SOURCES
   const everything = allEvents.data ?? NO_EVENTS
 
-  const boardOccurrences = useMemo(
+  const [isolate, setIsolate] = useState<string>()
+  const visibleRange = useMemo(
     () =>
-      range
-        ? applyOccurrenceFilters(expandOccurrences(rangeEvents.data ?? NO_EVENTS, range, zone), {
-            categories
-          })
-        : [],
-    [range, rangeEvents.data, zone, categories]
+      range ? unifyOccurrences(expandOccurrences(rangeEvents.data ?? NO_EVENTS, range, zone)) : [],
+    [range, rangeEvents.data, zone]
   )
-
+  const conflicts = useMemo(() => findConflicts(visibleRange), [visibleRange])
+  const nextConflict = conflicts.find((c) => compareInstants(c.end, nowMinute) > 0)
+  const conflictKeys = new Set(conflicts.flatMap((c) => c.items.map((o) => o.key)))
+  const labels = Array.from(
+    new Set(
+      visibleRange
+        .filter((o) => o.event.appleInvite)
+        .flatMap((o) => sourceName(o.event).split(' + '))
+    )
+  ).sort()
+  const selected = isolate && labels.includes(isolate) ? isolate : undefined
+  const boardOccurrences = applyOccurrenceFilters(visibleRange, { categories }).filter(
+    (o) => !selected || sourceName(o.event).split(' + ').includes(selected)
+  )
   const panelRange = useMemo(
     () => ({
       start: startOfDayInZone(todayKey, zone),
@@ -183,7 +196,7 @@ export default function CalendarPage(): React.JSX.Element {
     [todayKey, zone]
   )
   const panelOccurrences = useMemo(
-    () => expandOccurrences(everything, panelRange, zone),
+    () => unifyOccurrences(expandOccurrences(everything, panelRange, zone)),
     [everything, panelRange, zone]
   )
   const todayEnd = startOfDayInZone(addDays(todayKey, 1), zone)
@@ -196,7 +209,20 @@ export default function CalendarPage(): React.JSX.Element {
       compareInstants(occurrenceStartInstant(o, zone), nowMinute) > 0
   )
   const nextKey = nextOccurrence?.key
-  const fcEvents = toFcEvents(boardOccurrences, { nextKey })
+  const invites = [
+    ...new Map(
+      [...visibleRange, ...panelOccurrences]
+        .filter(
+          (o) =>
+            o.event.appleInvite === 'pending' &&
+            (o.allDay ? o.endAt > todayKey : compareInstants(o.endAt, nowMinute) > 0)
+        )
+        .map((o) => [o.key, o])
+    ).values()
+  ].sort((a, b) =>
+    compareInstants(occurrenceStartInstant(a, zone), occurrenceStartInstant(b, zone))
+  )
+  const fcEvents = toFcEvents(boardOccurrences, { nextKey, conflictKeys })
   // The time grid opens at 08:00, or at the earliest event's hour so that none starts out clipped.
   let firstHour = 8
   for (const o of boardOccurrences) {
@@ -208,7 +234,7 @@ export default function CalendarPage(): React.JSX.Element {
 
   const findOccurrence = (target: DetailsTarget | undefined): Occurrence | undefined => {
     if (!target) return undefined
-    const pool = [...boardOccurrences, ...panelOccurrences]
+    const pool = [...visibleRange, ...panelOccurrences]
     if (target.key) return pool.find((o) => o.key === target.key)
     if (target.eventId) return pool.find((o) => o.event.id === target.eventId)
     return undefined
@@ -259,11 +285,13 @@ export default function CalendarPage(): React.JSX.Element {
       setLastEventParam(params.eventId)
       if (target) {
         setDate(
-          target.allDay
-            ? target.startAt
-            : (parseInstant(target.startAt).setZone(zone.luxonZone).toISODate() ?? todayKey)
+          isDateKey(params.date)
+            ? params.date
+            : target.allDay
+              ? target.startAt
+              : (parseInstant(target.startAt).setZone(zone.luxonZone).toISODate() ?? todayKey)
         )
-        setDetails({ eventId: target.id })
+        setDetails({ eventId: target.id, key: params.key })
       }
     }
   }
@@ -320,7 +348,7 @@ export default function CalendarPage(): React.JSX.Element {
     setImportOpen(true)
   }
 
-  const isEmpty = allEvents.isSuccess && everything.length === 0
+  const isEmpty = !allEvents.connected && allEvents.isSuccess && everything.length === 0
   const timeZone = zone.ianaName ?? 'UTC'
 
   let body: React.ReactNode
@@ -400,6 +428,18 @@ export default function CalendarPage(): React.JSX.Element {
             ? `Next: ${nextOccurrence.event.title} ${format.formatRelative(occurrenceStartInstant(nextOccurrence, zone), nowMinute)}`
             : EMPTY_STATES.nextEvent.title}
         </p>
+        {(allEvents.externalError || rangeEvents.externalError) && (
+          <p role="alert" className="text-sm text-signal">
+            Apple Calendar unavailable.{' '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => useNavigation.getState().navigate('settings', { section: 'general' })}
+            >
+              Check connection
+            </button>
+          </p>
+        )}
         {!isEmpty && (
           <div className="mb-2.5 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <h2
@@ -446,6 +486,15 @@ export default function CalendarPage(): React.JSX.Element {
             </div>
           </div>
         )}
+        <ScheduleReview
+          connected={allEvents.connected}
+          labels={labels}
+          selected={selected}
+          select={setIsolate}
+          conflicts={conflicts}
+          invites={invites}
+          open={(o) => onEventClick(o.key)}
+        />
         {body}
       </section>
 
@@ -453,6 +502,29 @@ export default function CalendarPage(): React.JSX.Element {
         aria-label="Today and upcoming"
         className="hidden w-72 shrink-0 flex-col gap-7 overflow-y-auto border-l border-line pt-6 pr-8 pb-8 pl-7 min-[1180px]:flex"
       >
+        {nextConflict && (
+          <PanelSection title="Next conflict">
+            <p className="tabular text-sm text-signal">
+              {format.formatWeekday(nextConflict.start)} · {format.formatTime(nextConflict.start)} –{' '}
+              {format.formatTime(nextConflict.end)}
+            </p>
+            <div className="flex flex-col gap-2">
+              {nextConflict.items.map((o) => (
+                <button
+                  type="button"
+                  onClick={() => onEventClick(o.key)}
+                  key={o.key}
+                  className="group min-w-0 text-left"
+                >
+                  <span className="block truncate text-meta text-ink-3">{sourceName(o.event)}</span>
+                  <span className="line-clamp-2 text-[16px] leading-5 [overflow-wrap:anywhere] group-hover:underline">
+                    {o.event.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </PanelSection>
+        )}
         <PanelSection title="Today">
           <TodayPanel
             today={todayOccurrences}

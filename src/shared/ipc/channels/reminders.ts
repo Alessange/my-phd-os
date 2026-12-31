@@ -17,6 +17,8 @@ const saveSchema = targetSchema.extend({
     .refine((value) => value.trim().length > 0 && !value.includes('\0'))
 })
 
+const testSchema = saveSchema.pick({ listId: true })
+
 export type ReminderTarget = z.infer<typeof targetSchema>
 
 /** The local view deliberately excludes the Apple reminder ID and ownership marker. */
@@ -42,6 +44,10 @@ export const reminderChannels = {
   'reminders:lists': defineChannel<typeof emptyRequestSchema, AppleList[]>(
     'reminders:lists',
     emptyRequestSchema
+  ),
+  'reminders:test': defineChannel<typeof testSchema, { at: IsoInstant }>(
+    'reminders:test',
+    testSchema
   ),
   'reminders:save': defineChannel<typeof saveSchema, ReminderLink>('reminders:save', saveSchema),
   'reminders:cancel': defineChannel<typeof targetSchema, OkResponse>(

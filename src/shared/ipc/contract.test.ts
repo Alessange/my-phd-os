@@ -26,7 +26,8 @@ describe('IPC contract', () => {
         'personalDeadlines',
         'reminders',
         'settings',
-        'todos'
+        'todos',
+        'voice'
       ].sort()
     )
     expect(channelNames.length).toBeGreaterThanOrEqual(60)
@@ -82,12 +83,13 @@ describe('IPC contract', () => {
 })
 
 describe('IPC events', () => {
-  it('names the four push events and sixteen entities', () => {
+  it('names the five push events and sixteen entities', () => {
     expect(EVENT_NAMES).toEqual([
       'data:changed',
       'conferences:refreshStatus',
       'app:command',
-      'app:navigate'
+      'app:navigate',
+      'voice:listening'
     ])
     expect(ENTITY_NAMES).toHaveLength(16)
     expect(isEntityName('reminderLinks')).toBe(true)

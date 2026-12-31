@@ -48,6 +48,10 @@ export interface CalendarEvent {
   rdates?: string[]
   recurrenceMasterId?: string
   status?: CalendarEventStatus
+  /** Read-only EventKit view, never inserted into local calendar_events. */
+  meetingKey?: string
+  free?: boolean
+  appleInvite?: 'pending' | 'synced'
   sourceLabel?: string
   url?: string
 }

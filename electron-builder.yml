@@ -7,6 +7,9 @@ directories:
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!native/**'
+  - '!out/voice/**'
+  - '!out/calendarReader/**'
   - '!tests/*'
   - '!docs/*'
   - '!scripts/*'
@@ -28,7 +31,16 @@ extraResources:
 npmRebuild: false
 mac:
   category: public.app-category.productivity
+  extraFiles:
+    - from: out/voice/VoiceCapture
+      to: Helpers/VoiceCapture
+    - from: out/calendarReader/CalendarReader
+      to: Helpers/CalendarReader
   extendInfo:
+    NSCalendarsFullAccessUsageDescription: Show events and invitations from the calendars you select. My PhD OS only reads your calendars.
+    NSCalendarsUsageDescription: Show events and invitations from the calendars you select. My PhD OS only reads your calendars.
+    NSMicrophoneUsageDescription: Listen to a voice command when you press the microphone. Audio stays on your Mac.
+    NSSpeechRecognitionUsageDescription: Transcribe your voice commands on this Mac.
     NSAppleEventsUsageDescription: My PhD OS uses Reminders to schedule and update alerts for tasks you choose.
   target:
     - dmg

@@ -73,6 +73,7 @@ export const buildMenuTemplate = ({ dev, actions }: MenuOptions): MenuItemConstr
     label: 'File',
     submenu: [
       commandItem(actions, 'quick-create', 'New…'),
+      ...(isMac ? [commandItem(actions, 'voice', 'Voice command…')] : []),
       commandItem(actions, 'add-todo', 'Add to-do…'),
       commandItem(actions, 'import-ics', 'Import .ics…'),
       { type: 'separator' },

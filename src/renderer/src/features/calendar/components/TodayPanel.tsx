@@ -79,6 +79,11 @@ export function TodayPanel({
                     >
                       {occurrence.event.title}
                     </span>
+                    {occurrence.event.appleInvite && (
+                      <span className="block truncate text-xs text-ink-3">
+                        {occurrence.event.sourceLabel}
+                      </span>
+                    )}
                     {isNext && (
                       <span className="ml-2 text-xs whitespace-nowrap text-ink-2">
                         {away(occurrence)}

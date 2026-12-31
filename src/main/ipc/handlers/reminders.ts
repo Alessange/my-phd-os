@@ -13,7 +13,12 @@ import { getConferenceDeadlineView } from '../../database/repositories/conferenc
 import { getPersonalDeadline } from '../../database/repositories/personalDeadlines'
 import { toStoredInstant } from '../../database/repositories/shared'
 import { getTodo } from '../../database/repositories/todos'
-import { completeAppleReminder, listAppleLists, saveAppleReminder } from '../../reminders/apple'
+import {
+  completeAppleReminder,
+  listAppleLists,
+  saveAppleReminder,
+  testAppleReminder
+} from '../../reminders/apple'
 import type { Handlers } from '../registry'
 import { OK } from './shared'
 
@@ -61,6 +66,7 @@ const activeSource = (
 export const reminderHandlers = {
   'reminders:links': (_, ctx) => listReminderLinks(ctx.db),
   'reminders:lists': () => listAppleLists(),
+  'reminders:test': ({ listId }, ctx) => testAppleReminder(listId, ctx.now()),
   'reminders:save': (input, ctx) =>
     withLock(input, async () => {
       const { kind, id, listId } = input

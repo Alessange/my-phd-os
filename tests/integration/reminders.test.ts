@@ -29,12 +29,14 @@ import type { HandlerContext } from '../../src/main/ipc/registry'
 import {
   completeAppleReminder,
   listAppleLists,
+  testAppleReminder,
   saveAppleReminder
 } from '../../src/main/reminders/apple'
 
 // No native automation or real lists, even when the tests run on a Mac.
 vi.mock('../../src/main/reminders/apple', () => ({
   listAppleLists: vi.fn(),
+  testAppleReminder: vi.fn(),
   saveAppleReminder: vi.fn(),
   completeAppleReminder: vi.fn()
 }))
@@ -91,6 +93,20 @@ describe('Apple Reminders integration', () => {
     const lists = [{ id: listId, name: 'Research', account: 'iCloud', isDefault: true }]
     vi.mocked(listAppleLists).mockResolvedValue(lists)
     expect(await reminderHandlers['reminders:lists']()).toEqual(lists)
+  })
+
+  it('allows only a list ID for a test and keeps tests outside local user data', async () => {
+    const schema = channels['reminders:test'].request
+    expect(schema.safeParse({ listId: '' }).success).toBe(false)
+    expect(schema.safeParse({ listId, title: 'Custom' }).success).toBe(false)
+    expect(schema.safeParse({ listId, at: future }).success).toBe(false)
+    const at = '2027-01-01T00:02:00.000Z'
+    vi.mocked(testAppleReminder).mockResolvedValue({ at })
+    const result = await reminderHandlers['reminders:test'](schema.parse({ listId }), ctx)
+    expect(result).toEqual({ at })
+    expect(testAppleReminder).toHaveBeenCalledWith(listId, now)
+    expect(links()).toEqual([])
+    expect(saveAppleReminder).not.toHaveBeenCalled()
   })
 
   it('keeps a stable private marker through timeout, retry, edits and reactivation', async () => {

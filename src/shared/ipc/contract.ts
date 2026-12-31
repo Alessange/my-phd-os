@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { activityChannels } from './channels/activity'
 import { appChannels } from './channels/app'
+import { appleCalendarChannels } from './channels/appleCalendar'
 import { calendarChannels } from './channels/calendar'
 import { conferenceChannels } from './channels/conferences'
 import { dataChannels } from './channels/data'
@@ -9,6 +10,7 @@ import { milestoneChannels } from './channels/milestones'
 import { personalDeadlineChannels } from './channels/personalDeadlines'
 import { reminderChannels } from './channels/reminders'
 import { settingsChannels } from './channels/settings'
+import { voiceChannels } from './channels/voice'
 import { todoChannels } from './channels/todos'
 import type { Contract } from './defineChannel'
 import type { EventName, EventPayload } from './events'
@@ -19,11 +21,13 @@ export const channels = {
   ...appChannels,
   ...settingsChannels,
   ...calendarChannels,
+  ...appleCalendarChannels,
   ...personalDeadlineChannels,
   ...conferenceChannels,
   ...milestoneChannels,
   ...habitChannels,
   ...todoChannels,
+  ...voiceChannels,
   ...activityChannels,
   ...reminderChannels,
   ...dataChannels

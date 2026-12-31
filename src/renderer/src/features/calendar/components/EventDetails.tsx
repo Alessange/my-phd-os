@@ -187,9 +187,19 @@ export function EventDetails({
               <p className="flex items-baseline gap-2 text-xs text-ink-2">
                 <Lock className="size-3 shrink-0 self-center" aria-hidden="true" />
                 <span>
-                  Managed by {event.sourceLabel ?? 'its subscription'}: the deadline instant follows
-                  the source and cannot be edited here. Create a separate personal event to plan
-                  preparation time.
+                  {event.appleInvite ? (
+                    event.appleInvite === 'pending' ? (
+                      'Invitation awaiting your reply. Respond in Apple Calendar.'
+                    ) : (
+                      'Read-only event. Manage this event in Apple Calendar.'
+                    )
+                  ) : (
+                    <>
+                      Managed by {event.sourceLabel ?? 'its subscription'}. The deadline follows the
+                      source and cannot be edited here. Create a separate personal event to plan
+                      preparation time.
+                    </>
+                  )}
                 </span>
               </p>
             </Block>
@@ -243,7 +253,11 @@ export function EventDetails({
           )}
         </SheetBody>
         <SheetFooter className="sm:justify-between">
-          {event.sourceManaged && event.linkedConferenceDeadlineId ? (
+          {event.appleInvite ? (
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Done
+            </Button>
+          ) : event.sourceManaged && event.linkedConferenceDeadlineId ? (
             <Button
               variant="destructive"
               disabled={removeConference.isPending}
@@ -254,6 +268,13 @@ export function EventDetails({
           ) : (
             <Button variant="destructive" onClick={() => setConfirmDelete(true)}>
               Delete
+            </Button>
+          )}
+          {event.appleInvite && (
+            <Button
+              onClick={() => void api('calendar:openApple').catch((error) => toastError(error))}
+            >
+              Open Apple Calendar
             </Button>
           )}
           {!event.sourceManaged && <Button onClick={() => onEdit(occurrence)}>Edit</Button>}

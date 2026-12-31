@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { AppError, isAppError } from '@shared/errors'
 
@@ -49,6 +50,34 @@ function perform(app, input) {
     return rows
   }
 
+  // Never fall back to a local list if iCloud was disabled after the connection check.
+  if (input.action === 'test') {
+    const cloud = app.accounts().filter(account => account.name().trim().toLowerCase() === 'icloud')
+    const matches = cloud.flatMap(account => account.lists().filter(list => list.id() === input.listId))
+    if (matches.length !== 1) return 'missingList'
+    const list = matches[0]
+    const at = new Date(input.at)
+    const test = app.Reminder({ name: input.title, body: input.marker, dueDate: at, remindMeDate: at })
+    list.reminders.push(test)
+    // Read a fresh object from Reminders, not the local construction arguments.
+    try {
+      const id = insertedId(list, test, input.marker)
+      let saved
+      try {
+        const candidate = list.reminders.byId(id)
+        if (candidate.id() === id) saved = candidate
+      } catch (_) {}
+      if (!saved) {
+        const found = list.reminders.whose({ body: input.marker })()
+        if (found.length !== 1 || found[0].id() !== id) return 'unverified'
+        saved = found[0]
+      }
+      if (saved.body() !== input.marker || saved.completed()) return 'unverified'
+      return { id, due: saved.dueDate().toISOString(), at: saved.remindMeDate().toISOString() }
+    } catch (_) {
+      return 'unverified'
+    }
+  }
   const list = app.lists.byId(input.listId)
   let item = input.existingId && app.reminders.byId(input.existingId)
   if (item && !item.exists()) item = null
@@ -81,8 +110,20 @@ function perform(app, input) {
   } else {
     item = app.Reminder({ name: input.title, body: input.marker, dueDate: at, remindMeDate: at })
     list.reminders.push(item)
+    return insertedId(list, item, input.marker)
   }
   return item.id()
+}
+
+// A created object specifier can be stale even when the insert succeeded. Resolve
+// the generated marker on its own list before reporting a save failure.
+function insertedId(list, item, marker) {
+  try {
+    const id = item.id()
+    if (id) return id
+  } catch (_) {}
+  const matches = list.reminders.whose({ body: marker })()
+  return matches.length === 1 ? matches[0].id() : null
 }
 `
 
@@ -178,4 +219,59 @@ export async function completeAppleReminder(input: ReminderRef): Promise<void> {
     throw new AppError('VALIDATION', 'The linked reminder is missing its identifier.')
   }
   await write({ ...input, action: 'complete' }, z.literal(true))
+}
+
+const testResult = z.object({
+  id: z.string().min(1),
+  due: z.iso.datetime(),
+  at: z.iso.datetime()
+})
+
+let testing = false
+let nextTestAt = 0
+
+/** Schedule one fixed alert. The renderer cannot supply text, a time or an existing ID. */
+export async function testAppleReminder(listId: string, now: string): Promise<{ at: string }> {
+  const start = Date.parse(now)
+  if (testing || nextTestAt > start) {
+    throw new AppError(
+      'CONFLICT',
+      'A test was just requested. Check Apple Reminders before trying again.'
+    )
+  }
+  const at = new Date(Math.floor(start / 1000) * 1000 + 120_000).toISOString()
+  testing = true
+  try {
+    const result = await write(
+      {
+        action: 'test',
+        listId,
+        title: 'My PhD OS · Notification test',
+        marker: 'My PhD OS · ' + randomUUID(),
+        at
+      },
+      z.union([testResult, z.literal('unverified')])
+    )
+    // Reminders may store calendar dates at minute precision. Report the actual alarm time.
+    const minute = (iso: string): number => Math.floor(Date.parse(iso) / 60_000)
+    if (
+      result === 'unverified' ||
+      minute(result.due) !== minute(at) ||
+      minute(result.at) !== minute(at)
+    ) {
+      throw new AppError(
+        'IO',
+        'Could not verify the alert time. Check Apple Reminders before trying again.'
+      )
+    }
+    nextTestAt = Date.parse(result.at)
+    return { at: result.at }
+  } catch (error) {
+    // A timeout or lost response can mean a real reminder was created. Prevent a rapid retry.
+    if (isAppError(error) && (error.code === 'TIMEOUT' || error.code === 'IO'))
+      nextTestAt = Date.parse(at)
+    throw error
+  } finally {
+    testing = false
+  }
 }

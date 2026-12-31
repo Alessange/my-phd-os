@@ -52,7 +52,7 @@ export default function MoneyPage(): React.JSX.Element {
       </Page>
     )
   const day = isAllDayDate(date) ? date : undefined
-  const initialPeriod = day && period !== 'week' ? 'day' : 'week'
+  const initialPeriod = period === 'month' ? 'month' : day && period !== 'week' ? 'day' : 'week'
   return (
     <MoneyView
       key={initialPeriod + day}

@@ -29,14 +29,31 @@ interface Row {
 // Exercise the exact JXA script in a JS context with fake Foundation input and an
 // in-memory Reminders dictionary. There is no native process or Automation prompt.
 function fakeReminders(rows: Row[]): object {
+  const lookup = (listId?: string): object => ({
+    byId: (id: string) => {
+      const row = rows.find((item) => item.id === id && (!listId || item.listId === listId))
+      return row ? reminder(row) : { exists: () => false }
+    },
+    whose:
+      ({ body }: { body: string }) =>
+      () =>
+        rows
+          .filter((item) => item.body === body && (!listId || item.listId === listId))
+          .map(reminder)
+  })
   const list = (id: string): object => ({
     id: () => id,
     name: () => 'Work',
     exists: () => ['local-list', 'cloud-list'].includes(id),
     reminders: {
-      push: (item: { row: Row }) => {
+      ...lookup(id),
+      push: (item: { row: Row; id: () => string }) => {
         item.row.listId = id
         rows.push(item.row)
+        if (staleCreation)
+          item.id = () => {
+            throw new Error('stale specifier')
+          }
       }
     }
   })
@@ -55,6 +72,12 @@ function fakeReminders(rows: Row[]): object {
     set name(name: string) {
       row.name = name
     },
+    get dueDate(): () => Date {
+      return () => row.dueDate
+    },
+    get remindMeDate(): () => Date {
+      return () => row.remindMeDate
+    },
     set dueDate(date: Date) {
       row.dueDate = date
     },
@@ -69,16 +92,7 @@ function fakeReminders(rows: Row[]): object {
     ],
     defaultList: () => list('cloud-list'),
     lists: { byId: list },
-    reminders: {
-      byId: (id: string) => {
-        const row = rows.find((item) => item.id === id)
-        return row ? reminder(row) : { exists: () => false }
-      },
-      whose:
-        ({ body }: { body: string }) =>
-        () =>
-          rows.filter((item) => item.body === body).map(reminder)
-    },
+    reminders: lookup(),
     Reminder: (properties: Pick<Row, 'body' | 'name' | 'dueDate' | 'remindMeDate'>) =>
       reminder({ ...properties, id: 'generated-' + (rows.length + 1), listId: '', done: false })
   }
@@ -93,10 +107,12 @@ const platform = (name: string): void => {
 }
 
 let rows: Row[]
+let staleCreation = false
 
 beforeEach(() => {
   platform('darwin')
   rows = []
+  staleCreation = false
   exec.mockReset().mockImplementation((_file, args, _options, done) =>
     stdin((data) => {
       const output = runInNewContext(args[3] + '\nrun()', {
@@ -121,6 +137,42 @@ describe('Apple Reminders automation', () => {
       { id: 'cloud-list', name: 'Work', account: 'iCloud', isDefault: true }
     ])
     expect(rows).toHaveLength(0)
+  })
+
+  it('recovers a stale creation specifier by the marker in the chosen list', async () => {
+    staleCreation = true
+    await expect(saveAppleReminder(input)).resolves.toBe('generated-1')
+    expect(rows).toHaveLength(1)
+  })
+
+  it('schedules one iCloud test, checks the readback and suppresses repeat clicks', async () => {
+    vi.resetModules()
+    const { testAppleReminder } = await import('@main/reminders/apple')
+    const now = '2030-01-01T08:29:15.650Z'
+    const at = '2030-01-01T08:31:15.000Z'
+    await expect(testAppleReminder('local-list', now)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(rows).toHaveLength(0)
+    const first = testAppleReminder(input.listId, now)
+    const second = testAppleReminder(input.listId, now)
+    await expect(second).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(first).resolves.toEqual({ at })
+    await expect(testAppleReminder(input.listId, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ listId: input.listId, name: 'My PhD OS · Notification test' })
+    expect(rows[0].dueDate.toISOString()).toBe(at)
+    expect(rows[0].remindMeDate.toISOString()).toBe(at)
+  })
+
+  it('reports a failed readback without claiming that an iPhone notification was delivered', async () => {
+    vi.resetModules()
+    const { testAppleReminder } = await import('@main/reminders/apple')
+    const now = '2031-01-01T08:30:00.000Z'
+    exec.mockImplementationOnce((_file, _args, _options, done) =>
+      stdin(() => done(null, JSON.stringify({ id: 'generated-1', due: now, at: now }), ''))
+    )
+    await expect(testAppleReminder(input.listId, now)).rejects.toMatchObject({ code: 'IO' })
+    await expect(testAppleReminder(input.listId, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(exec).toHaveBeenCalledTimes(1)
   })
 
   it('sends exact alert and due instants through stdin and updates in place', async () => {

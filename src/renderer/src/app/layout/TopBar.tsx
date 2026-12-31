@@ -1,3 +1,4 @@
+import { VoiceButton } from '@renderer/features/voice/VoiceButton'
 import { Search } from 'lucide-react'
 import { useCommandPalette } from '@renderer/app/commands'
 import { getPage, resolveCreateAction, useNavigation } from '@renderer/app/navigation'
@@ -61,6 +62,7 @@ export function TopBar(): React.JSX.Element {
         <Dateline />
         <FocusClock />
         <div className="ml-auto flex items-center gap-2">
+          {isMac && <VoiceButton />}
           <Button
             variant="ghost"
             size="sm"

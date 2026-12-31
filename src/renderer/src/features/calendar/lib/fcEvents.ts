@@ -1,3 +1,4 @@
+import { sourceHue, sourceName } from './source'
 import type { EventInput } from '@fullcalendar/core'
 import type { CalendarEventCategory } from '@shared/types/calendar'
 import type { Occurrence } from './occurrences'
@@ -8,6 +9,9 @@ export interface FcExtendedProps {
   eventId: string
   recurring: boolean
   sourceManaged: boolean
+  source?: string
+  conflict?: boolean
+  invited?: boolean
   cancelled: boolean
 }
 
@@ -39,6 +43,7 @@ export const applyOccurrenceFilters = (
 /** Options for `toFcEvents`. */
 export interface FcEventOptions {
   /** Occurrence key of the next event; it alone gets the Bold title (`fc-event-next`). */
+  conflictKeys?: Set<string>
   nextKey?: string
 }
 
@@ -54,7 +59,12 @@ export const toFcEvents = (
 ): EventInput[] =>
   occurrences.map((o) => {
     const cancelled = o.event.status === 'cancelled'
+    const source = o.event.appleInvite ? sourceName(o.event) : undefined
+    const conflict = options.conflictKeys?.has(o.key)
     const props: FcExtendedProps = {
+      ...(source ? { source } : {}),
+      ...(conflict ? { conflict: true } : {}),
+      ...(o.event.appleInvite === 'pending' ? { invited: true } : {}),
       occurrenceKey: o.key,
       eventId: o.event.id,
       recurring: o.recurring,
@@ -69,6 +79,8 @@ export const toFcEvents = (
       allDay: o.allDay,
       editable: !o.recurring && !o.event.sourceManaged,
       classNames: [
+        source ? 'calendar-tone-' + sourceHue(source) : '',
+        conflict ? 'calendar-overlap' : '',
         cancelled ? 'fc-event-cancelled' : '',
         o.event.sourceManaged ? 'fc-event-managed' : '',
         o.recurring ? 'fc-event-recurring' : '',

@@ -4,6 +4,7 @@ import type { PageId } from '../types/settings'
 export type AppCommandId =
   | 'openCommandPalette'
   | 'quickCreate'
+  | 'voice'
   | 'addTodo'
   | 'importIcs'
   | 'openSettings'
@@ -54,6 +55,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: 'Create (context-aware)',
     scope: 'global',
     accelerator: 'CommandOrControl+N'
+  },
+  {
+    id: 'voice',
+    key: 'J',
+    modifier: 'mod',
+    command: 'voice',
+    description: 'Start or finish a voice command',
+    scope: 'global',
+    accelerator: 'CommandOrControl+J'
   },
   {
     id: 'add-todo',

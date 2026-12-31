@@ -4,6 +4,8 @@ import { optStr, prepared } from './shared'
 export const APP_META_KEYS = {
   installedAt: 'installedAt',
   lastLaunchedAt: 'lastLaunchedAt',
+  connectedCalendars: 'connectedCalendars',
+  voiceBudget: 'voiceBudget',
   lastLaunchedVersion: 'lastLaunchedVersion'
 } as const
 export type AppMetaKey = (typeof APP_META_KEYS)[keyof typeof APP_META_KEYS]

@@ -1,3 +1,7 @@
+import { useMemo } from 'react'
+import { useFormat } from '@renderer/hooks/useFormat'
+import { useNow } from '@renderer/hooks/useNow'
+import { addDays, startOfDayInZone, todayInZone } from '@shared/dates'
 import {
   useMutation,
   useQuery,
@@ -34,15 +38,53 @@ import { toastError } from '@renderer/lib/toast'
  * mutations invalidate every calendar query. Dialog channels return `{ canceled: true }` as a value.
  */
 
-export const useCalendarEvents = (
+export function useCalendarEvents(
   filter: ListEventsFilter | undefined,
   options: { enabled?: boolean } = {}
-): UseQueryResult<CalendarEvent[], unknown> =>
-  useQuery({
+): Pick<
+  UseQueryResult<CalendarEvent[], unknown>,
+  'isPending' | 'isError' | 'isSuccess' | 'data' | 'error' | 'refetch'
+> & { connected: boolean; externalError: Error | null; externalPending: boolean } {
+  const enabled = options.enabled ?? true
+  const local = useQuery({
     queryKey: queryKeys.calendar.events(filter),
     queryFn: () => api('calendar:listEvents', filter),
-    enabled: options.enabled ?? true
+    enabled
   })
+  const link = useQuery({
+    queryKey: ['apple-calendar-connection'],
+    queryFn: () => api('calendar:connection'),
+    enabled
+  })
+  const { zone } = useFormat()
+  const today = todayInZone(zone, useNow())
+  const range = {
+    start: filter?.rangeStart ?? startOfDayInZone(addDays(today, -7), zone),
+    end: filter?.rangeEnd ?? startOfDayInZone(addDays(today, 45), zone)
+  }
+  const active = !!link.data && link.data.mode !== 'off'
+  const apple = useQuery({
+    queryKey: [...queryKeys.calendar.all, 'apple', link.data, range],
+    queryFn: () => api('calendar:external', range),
+    enabled: enabled && active,
+    refetchInterval: 60000,
+    refetchOnWindowFocus: 'always',
+    gcTime: 0,
+    retry: false
+  })
+  const failed = active && apple.isError
+  const data = useMemo(() => {
+    if (!local.data || !active || failed || !apple.data?.length) return local.data
+    return [...local.data, ...apple.data]
+  }, [active, failed, apple.data, local.data])
+  return {
+    ...local,
+    data,
+    connected: active,
+    externalError: link.error ?? (active ? apple.error : null),
+    externalPending: link.isPending || (active && apple.isPending)
+  }
+}
 
 export const useCalendarSources = (): UseQueryResult<CalendarSource[], unknown> =>
   useQuery({

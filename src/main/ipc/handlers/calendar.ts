@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { resolveZone } from '@shared/dates/zones'
 import * as events from '../../database/repositories/calendarEvents'
 import * as sources from '../../database/repositories/calendarSources'
@@ -13,7 +14,14 @@ const importZone = (timezone: string): string =>
   timezone === 'system' ? (resolveZone('system').ianaName ?? 'UTC') : timezone
 
 export const calendarHandlers = {
-  'calendar:listEvents': (filter, ctx) => events.listEvents(ctx.db, filter),
+  'calendar:listEvents': (filter, ctx) =>
+    events
+      .listEvents(ctx.db, filter)
+      .map((event) =>
+        event.importedUid
+          ? { ...event, meetingKey: createHash('sha256').update(event.importedUid).digest('hex') }
+          : event
+      ),
   'calendar:getEvent': ({ id }, ctx) => events.getEvent(ctx.db, id),
   'calendar:createEvent': (input, ctx) => events.createEvent(ctx.db, input),
   'calendar:updateEvent': ({ id, patch }, ctx) => events.updateEvent(ctx.db, id, patch),

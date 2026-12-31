@@ -8,15 +8,15 @@ test.skip(process.platform !== 'darwin', 'Apple Reminders is only offered on mac
 
 let launched: LaunchedApp
 interface MockState {
-  reminderCalls: Array<'lists' | ReminderLink | ReminderTarget>
+  reminderCalls: Array<'lists' | ReminderLink | ReminderTarget | { listId: string }>
 }
 
 test.beforeEach(async () => {
   launched = await launchApp()
-  // Replace all four IPC handlers *before* driving the UI. The real Reminders app, accounts
+  // Replace all reminder IPC handlers *before* driving the UI. The real Reminders app, accounts
   // and permissions are never used. Only to-dos and deadlines use the temporary database.
   await launched.app.evaluate(({ ipcMain }) => {
-    for (const name of ['links', 'lists', 'save', 'cancel']) {
+    for (const name of ['links', 'lists', 'test', 'save', 'cancel']) {
       ipcMain.removeHandler('reminders:' + name)
     }
     const state = globalThis as unknown as MockState
@@ -29,6 +29,10 @@ test.beforeEach(async () => {
         { id: 'local', account: 'On My Mac', name: 'Reminders', isDefault: true },
         { id: 'research', account: 'iCloud', name: 'Research', isDefault: false }
       ]
+    })
+    ipcMain.handle('reminders:test', (_, request: { listId: string }) => {
+      state.reminderCalls.push(request)
+      return { at: '2099-06-16T12:59:00.000Z' }
     })
     ipcMain.handle('reminders:save', (_, request: ReminderLink) => {
       state.reminderCalls.push(request)
@@ -153,6 +157,22 @@ test('a personal deadline found through the palette keeps exact seconds for a on
       at: '2099-06-16T22:59:59.000Z'
     }
   ])
+  expect(launched.pageErrors).toEqual([])
+  expect(launched.consoleErrors).toEqual([])
+})
+
+test('settings checks iCloud access on demand and verifies a single test reminder', async () => {
+  const { page } = launched
+  await page.keyboard.press('Meta+5')
+  const check = page.getByRole('button', { name: 'Check connection' })
+  await expect(check).toBeInViewport()
+  expect(await calls()).toEqual([])
+  await check.click()
+  await expect(page.getByRole('combobox', { name: 'iCloud test list' })).toHaveText('Research')
+  expect(await calls()).toEqual(['lists'])
+  await page.getByRole('button', { name: 'Send test' }).click()
+  await expect(page.getByText(/Verified in Apple Reminders on this Mac/)).toBeVisible()
+  expect(await calls()).toEqual(['lists', { listId: 'research' }])
   expect(launched.pageErrors).toEqual([])
   expect(launched.consoleErrors).toEqual([])
 })

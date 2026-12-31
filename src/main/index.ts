@@ -13,6 +13,7 @@ import { recordLaunch } from './database/repositories/appMeta'
 import { ignoredRendererUrlReason, isDev, isE2E, rendererDevUrl, userDataOverride } from './env'
 import { getDataPaths, type DataPaths } from './filesystem/dataDirectory'
 import { handlers } from './ipc/handlers'
+import { cancelVoice } from './ipc/handlers/voice'
 import { registerHandlers, type HandlerContext } from './ipc/registry'
 import { initLogger, logAppError, logger } from './logging/logger'
 import { installAppMenu } from './menu/appMenu'
@@ -112,6 +113,7 @@ const createWindow = (): void => {
     icon
   })
   mainWindow.on('closed', () => {
+    cancelVoice()
     mainWindow = null
   })
 }
@@ -189,6 +191,7 @@ if (!gotLock) {
   })
 
   app.on('will-quit', () => {
+    cancelVoice()
     scheduler.stop()
     changeBus.flush()
     closeDatabase(db)
