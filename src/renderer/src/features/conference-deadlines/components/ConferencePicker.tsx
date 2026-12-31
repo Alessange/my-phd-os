@@ -22,6 +22,7 @@ import { Input } from '@renderer/components/ui/input'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { cn } from '@renderer/lib/utils'
 import { toastError } from '@renderer/lib/toast'
+import { useConferenceTime, withCurrentStatus } from '../useConferenceTime'
 import { PassedToggle } from './PassedToggle'
 import {
   useAddSubscription,
@@ -82,7 +83,12 @@ function PickerBody({ onAdvanced }: { onAdvanced: () => void }): React.JSX.Eleme
   const [search, setSearch] = useState('')
   const [showPassed, setShowPassed] = useState(false)
 
-  const all = useMemo(() => deadlines.data ?? [], [deadlines.data])
+  const records = useMemo(() => deadlines.data ?? [], [deadlines.data])
+  const nowIso = useConferenceTime(records)
+  const all = useMemo(
+    () => records.map((item) => withCurrentStatus(item, nowIso)),
+    [records, nowIso]
+  )
   const results = useMemo(() => {
     const filtered = all.filter(
       (item) => (showPassed || item.status !== 'passed') && matchesSearch(item, search)

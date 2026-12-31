@@ -1,30 +1,23 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { randomUUID } from 'node:crypto'
 import { app, type BrowserWindow } from 'electron'
 import { AppError } from '@shared/errors'
 import type { DialogResult } from '@shared/types/common'
 import type { IcsFileInput, IcsPickResult } from '@shared/types/calendar'
 import { pickFiles, pickSavePath } from './dialogs'
+import { readImport, writePrivateExport } from './privateFile'
 
 const ICS_FILTERS = [{ name: 'iCalendar', extensions: ['ics', 'ical', 'icalendar', 'ifb'] }]
 /** Matches `icsFileInputSchema`; a bigger file is refused before it is parsed. */
 const MAX_ICS_BYTES = 50 * 1024 * 1024
 
-const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
 /** Reads one `.ics` file chosen through the native dialog; only its name and text cross the bridge. */
 export const readIcsFile = (path: string): IcsFileInput => {
-  let text: string
   try {
-    text = readFileSync(path, 'utf8')
+    return { name: basename(path), text: readImport(path, MAX_ICS_BYTES).toString('utf8') }
   } catch (error) {
-    throw new AppError('IO', `Could not read "${basename(path)}": ${reason(error)}`, { path })
+    if (error instanceof AppError) throw error
+    throw new AppError('IO', 'Could not read the selected calendar file.')
   }
-  if (text.length > MAX_ICS_BYTES) {
-    throw new AppError('IO', `"${basename(path)}" is larger than 50 MB`, { path })
-  }
-  return { name: basename(path), text }
 }
 
 /** Native multi-select open dialog for `.ics` files. Cancel is a value, never an error. */
@@ -50,14 +43,6 @@ export const saveIcsFile = async (
     defaultPath: join(app.getPath('documents'), suggestedName)
   })
   if (picked.canceled) return { canceled: true }
-  const tmp = `${picked.path}.tmp-${randomUUID().slice(0, 8)}`
-  try {
-    writeFileSync(tmp, text, 'utf8')
-    renameSync(tmp, picked.path)
-  } catch (error) {
-    throw new AppError('IO', `Could not write the .ics file: ${reason(error)}`, {
-      path: picked.path
-    })
-  }
+  writePrivateExport(picked.path, text)
   return { canceled: false, path: picked.path }
 }

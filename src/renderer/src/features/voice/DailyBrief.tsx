@@ -1,7 +1,8 @@
+import { dayWindow } from '../calendar/lib/availability'
 import { findConflicts, unifyOccurrences } from '../calendar/lib/conflicts'
 import { useMemo } from 'react'
 import { nearestFollowedDeadline } from '@shared/conferences/views'
-import { addDays, startOfDayInZone, todayInZone } from '@shared/dates'
+import { startOfDayInZone, todayInZone } from '@shared/dates'
 import type { PageId } from '@shared/types/settings'
 import { navigate } from '@renderer/app/navigation'
 import { Button } from '@renderer/components/ui/button'
@@ -51,7 +52,8 @@ export function DailyBrief({
   const todayKey = todayInZone(zone, now)
   const today = date === todayKey
   const from = today ? now : startOfDayInZone(date, zone)
-  const events = useCalendarEvents(undefined)
+  const range = useMemo(() => dayWindow(date, date, zone), [date, zone])
+  const events = useCalendarEvents({ rangeStart: range.start, rangeEnd: range.end })
   const todos = useTodos()
   const sessions = useSessions()
   const focus = useSessionAction()
@@ -59,17 +61,10 @@ export function DailyBrief({
   const conferences = useFollowedConferences()
   const occurrences = useMemo(
     () =>
-      unifyOccurrences(
-        expandOccurrences(
-          events.data ?? [],
-          {
-            start: startOfDayInZone(date, zone),
-            end: startOfDayInZone(addDays(date, 1), zone)
-          },
-          zone
-        )
-      ).filter((item) => item.event.status !== 'cancelled'),
-    [events.data, date, zone]
+      unifyOccurrences(expandOccurrences(events.data ?? [], range, zone)).filter(
+        (item) => item.event.status !== 'cancelled'
+      ),
+    [events.data, range, zone]
   )
   const queries = [events, todos, sessions, personal, conferences]
   if (events.externalPending || queries.some((query) => query.isPending))
@@ -96,7 +91,10 @@ export function DailyBrief({
     .filter((d) => Date.parse(d.deadlineAt) >= start)
     .sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt))[0]
 
-  const conflict = findConflicts(occurrences).find((c) => Date.parse(c.end) > start)
+  const conflicts = findConflicts(occurrences).filter(
+    (c) => Date.parse(c.end) > start && Date.parse(c.start) < Date.parse(range.end)
+  )
+  const conflict = conflicts[0]
   const running = sessions.data?.find((session) => !session.endedAt)
   const tasks = (todos.data ?? []).filter((task) => !task.completedAt)
   const dated = tasks
@@ -124,7 +122,8 @@ export function DailyBrief({
     !active && task?.dueDate && task.dueDate !== date
       ? hint + ' · ' + format.formatDate(task.dueDate)
       : hint
-  const failed = events.externalError || queries.some((query) => query.isError)
+  const calendarFailed = !!events.externalError || events.externalMissing > 0 || events.isError
+  const failed = calendarFailed || queries.some((query) => query.isError)
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -138,16 +137,28 @@ export function DailyBrief({
       </div>
       {failed && (
         <p role="alert" className="text-sm text-signal">
-          Some items could not be loaded.
+          {calendarFailed
+            ? 'Calendar check incomplete. Some events may be missing.'
+            : 'Some items could not be loaded.'}
         </p>
+      )}
+      {!conflict && !calendarFailed && (
+        <button
+          type="button"
+          className="border-t border-line py-2.5 text-left text-sm text-ink-2 hover:underline"
+          onClick={open('calendar', { date, view: 'timeGridDay' })}
+        >
+          {today ? 'No remaining conflicts' : 'No conflicts'} · Open calendar
+        </button>
       )}
       {conflict && (
         <button
           type="button"
-          className="border-t border-line py-3 text-left text-sm text-signal hover:underline"
-          onClick={open('calendar', { date })}
+          className="border-t border-line py-3 text-left text-sm text-signal [overflow-wrap:anywhere] hover:underline"
+          onClick={open('calendar', { date, view: 'timeGridDay' })}
         >
-          Conflict · {format.formatTime(conflict.start)} – {format.formatTime(conflict.end)} ·{' '}
+          {conflicts.length === 1 ? 'Conflict' : conflicts.length + ' conflicts · Next'} ·{' '}
+          {format.formatTime(conflict.start)} – {format.formatTime(conflict.end)} ·{' '}
           {conflict.items.map((o) => o.event.title).join(' / ')}
         </button>
       )}

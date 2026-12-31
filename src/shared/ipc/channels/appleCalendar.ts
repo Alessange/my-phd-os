@@ -18,6 +18,7 @@ export interface NativeCalendar {
   accountLabel?: string
   account: string
 }
+export type ExternalEvents = CalendarEvent[] | { events: CalendarEvent[]; missing: number }
 const range = z.strictObject({ start: isoInstantSchema, end: isoInstantSchema })
 export const appleCalendarChannels = {
   'calendar:connection': defineChannel<typeof emptyRequestSchema, CalendarConnectionState>(
@@ -36,5 +37,5 @@ export const appleCalendarChannels = {
     'calendar:connect',
     connectionSchema
   ),
-  'calendar:external': defineChannel<typeof range, CalendarEvent[]>('calendar:external', range)
+  'calendar:external': defineChannel<typeof range, ExternalEvents>('calendar:external', range)
 }

@@ -1,5 +1,5 @@
 import { CircleAlert, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { getCategory } from '@shared/constants/categories'
 import { TIMEZONE_OPTIONS } from '@shared/constants/timezones'
 import {
@@ -56,6 +56,7 @@ import { useNow } from '@renderer/hooks/useNow'
 import { cn } from '@renderer/lib/utils'
 import { useCreateEvent, useDeleteEvent, useUpdateEvent } from '../api'
 import { defaultEventTimes } from '../lib/eventDefaults'
+import { AvailabilityNote } from './AvailabilityNote'
 import {
   RECURRENCE_PRESETS,
   RECURRENCE_PRESET_LABELS,
@@ -89,7 +90,9 @@ const defaultZone = (settingsTimezone: string): string =>
 const toInstant = (date: string, time: string, zone: string): string | undefined => {
   if (!isAllDayDate(date) || !TIME_PATTERN.test(time) || !isValidZoneInput(zone)) return undefined
   try {
-    return wallTimeToInstant(`${date}T${time}:00`, zone)
+    const instant = wallTimeToInstant(`${date}T${time}:00`, zone)
+    const wall = instantToWallTime(instant, zone)
+    return wall.date === date && wall.time === time ? instant : undefined
   } catch {
     return undefined
   }
@@ -182,7 +185,7 @@ const fromEvent = (event: CalendarEvent): FormState => {
     location: event.location ?? '',
     description: event.description ?? '',
     url: event.url ?? '',
-    recurrence: recurrenceDraftFromRule(event.recurrenceRule, startDate)
+    recurrence: recurrenceDraftFromRule(event.recurrenceRule, startDate, event.allDay ? null : zone)
   }
 }
 
@@ -210,6 +213,7 @@ export function EventForm({
   const format = useFormat()
   const nowIso = useNow({ precision: 'minute' })
   const zoneDefault = defaultZone(format.settings.timezone)
+  const submitting = useRef(false)
   const create = useCreateEvent()
   const update = useUpdateEvent()
   const remove = useDeleteEvent()
@@ -261,12 +265,34 @@ export function EventForm({
   const ruleError =
     state.recurrence.preset === 'custom'
       ? validateRecurrenceRule(state.recurrence.custom)
-      : undefined
+      : state.recurrence.preset !== 'none' &&
+          state.recurrence.end.kind === 'until' &&
+          (!isAllDayDate(state.recurrence.end.date) || state.recurrence.end.date < state.startDate)
+        ? 'Choose an end date on or after the first event.'
+        : undefined
   const busy = create.isPending || update.isPending || remove.isPending
   const canSubmit =
     titleValid && zoneValid && orderValid && urlValid && ruleError === undefined && !busy
 
-  const recurrenceRule = buildRecurrenceRule(state.recurrence, state.startDate)
+  const recurrenceRule = (): string | undefined => {
+    if (
+      event?.recurrenceRule &&
+      event.allDay === state.allDay &&
+      event.timezone === state.timezone
+    ) {
+      const original = fromEvent(event)
+      if (
+        state.startDate === original.startDate &&
+        JSON.stringify(state.recurrence) === JSON.stringify(original.recurrence)
+      )
+        return event.recurrenceRule
+    }
+    return buildRecurrenceRule(
+      state.recurrence,
+      state.startDate,
+      state.allDay ? null : state.timezone
+    )
+  }
 
   const buildCreate = (): CreateCalendarEventInput => ({
     title: state.title.trim(),
@@ -278,7 +304,7 @@ export function EventForm({
     category: state.category,
     location: state.location.trim() || undefined,
     url: state.url.trim() || undefined,
-    recurrenceRule,
+    recurrenceRule: recurrenceRule(),
     sourceManaged: false
   })
   // On update, `null` clears an optional field; `undefined` would leave the stored value untouched.
@@ -287,17 +313,20 @@ export function EventForm({
     description: state.description.trim() || null,
     location: state.location.trim() || null,
     url: state.url.trim() || null,
-    recurrenceRule: recurrenceRule ?? null
+    recurrenceRule: recurrenceRule() ?? null
   })
 
   const submit = async (): Promise<void> => {
-    if (!canSubmit) return
+    if (!canSubmit || submitting.current) return
+    submitting.current = true
     try {
       if (event) await update.mutateAsync({ id: event.id, patch: buildPatch() })
       else await create.mutateAsync(buildCreate())
       onOpenChange(false)
     } catch {
-      // Already reported by the mutation's onError toast (with Retry); keep the dialog open.
+      // Reported by the mutation. Leave the draft open.
+    } finally {
+      submitting.current = false
     }
   }
 
@@ -328,7 +357,7 @@ export function EventForm({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="md">
+      <DialogContent size="md" className="flex flex-col gap-4 overflow-hidden sm:py-6">
         <DialogHeader>
           <DialogTitle>{event ? 'Edit event' : 'Create event'}</DialogTitle>
           <DialogDescription className={event?.recurrenceRule ? undefined : 'sr-only'}>
@@ -339,298 +368,343 @@ export function EventForm({
         </DialogHeader>
 
         <form
-          className="flex flex-col gap-6"
+          className="flex min-h-0 flex-col"
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
             void submit()
           }}
         >
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="event-title">Title</Label>
-            <Input
-              id="event-title"
-              value={state.title}
-              onChange={(e) => patch({ title: e.target.value })}
-              onBlur={() => touch('title')}
-              placeholder="e.g. Supervisor meeting"
-              autoComplete="off"
-              aria-invalid={touched.has('title') && !titleValid ? true : undefined}
-            />
-            {touched.has('title') && !titleValid && <FieldError>Enter a title.</FieldError>}
-          </div>
+          <div className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-1 [&_[data-slot=property-row]]:min-h-[42px]">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="event-title">Title</Label>
+              <Input
+                id="event-title"
+                value={state.title}
+                onChange={(e) => patch({ title: e.target.value })}
+                onBlur={() => touch('title')}
+                placeholder="e.g. Supervisor meeting"
+                autoComplete="off"
+                aria-invalid={touched.has('title') && !titleValid ? true : undefined}
+              />
+              {touched.has('title') && !titleValid && <FieldError>Enter a title.</FieldError>}
+            </div>
 
-          <div className="flex flex-col">
-            <PropertyRow label="All-day" htmlFor="event-all-day">
-              <Switch
-                id="event-all-day"
-                checked={state.allDay}
-                onCheckedChange={(allDay) => patch({ allDay })}
-              />
-            </PropertyRow>
-            <PropertyRow label={state.allDay ? 'First day' : 'Start'} htmlFor="event-start-date">
-              <Input
-                id="event-start-date"
-                type="date"
-                variant="bare"
-                className="w-[9.5rem]"
-                aria-label={state.allDay ? 'First day' : 'Start date'}
-                value={state.startDate}
-                onChange={(e) =>
-                  patch({
-                    startDate: e.target.value,
-                    endDate: state.endDate < e.target.value ? e.target.value : state.endDate
-                  })
-                }
-                onBlur={() => touch('startDate')}
-                aria-invalid={
-                  touched.has('startDate') && !isAllDayDate(state.startDate) ? true : undefined
-                }
-              />
-              {!state.allDay && (
-                <Input
-                  id="event-start-time"
-                  type="time"
-                  variant="bare"
-                  className="w-[6.5rem]"
-                  aria-label="Start time"
-                  value={state.startTime}
-                  onChange={(e) => patch({ startTime: e.target.value })}
+            <div className="flex flex-col">
+              <PropertyRow label="All-day" htmlFor="event-all-day">
+                <Switch
+                  id="event-all-day"
+                  checked={state.allDay}
+                  onCheckedChange={(allDay) => patch({ allDay })}
                 />
-              )}
-            </PropertyRow>
-            <PropertyRow label={state.allDay ? 'Last day' : 'End'} htmlFor="event-end-date">
-              <Input
-                id="event-end-date"
-                type="date"
-                variant="bare"
-                className="w-[9.5rem]"
-                aria-label={state.allDay ? 'Last day' : 'End date'}
-                value={state.endDate}
-                onChange={(e) => patch({ endDate: e.target.value })}
-                onBlur={() => touch('endDate')}
-                aria-invalid={
-                  touched.has('endDate') && (!isAllDayDate(state.endDate) || !orderValid)
-                    ? true
-                    : undefined
-                }
-              />
-              {!state.allDay && (
+              </PropertyRow>
+              <PropertyRow label={state.allDay ? 'First day' : 'Start'} htmlFor="event-start-date">
                 <Input
-                  id="event-end-time"
-                  type="time"
+                  id="event-start-date"
+                  type="date"
                   variant="bare"
-                  className="w-[6.5rem]"
-                  aria-label="End time"
-                  value={state.endTime}
-                  onChange={(e) => patch({ endTime: e.target.value })}
-                  aria-invalid={!orderValid ? true : undefined}
+                  className="w-[9.5rem]"
+                  aria-label={state.allDay ? 'First day' : 'Start date'}
+                  value={state.startDate}
+                  onChange={(e) =>
+                    patch({
+                      startDate: e.target.value,
+                      endDate: state.endDate < e.target.value ? e.target.value : state.endDate
+                    })
+                  }
+                  onBlur={() => touch('startDate')}
+                  aria-invalid={
+                    touched.has('startDate') && !isAllDayDate(state.startDate) ? true : undefined
+                  }
                 />
-              )}
-            </PropertyRow>
-            {startAt && endAt && !orderValid && (
-              <FieldError className="pb-2">The end must not be before the start.</FieldError>
-            )}
-            {!state.allDay && (
-              <PropertyRow label="Timezone" htmlFor="event-timezone">
-                <Select value={state.timezone} onValueChange={(timezone) => patch({ timezone })}>
-                  <SelectTrigger
-                    id="event-timezone"
+                {!state.allDay && (
+                  <Input
+                    id="event-start-time"
+                    type="time"
                     variant="bare"
-                    className="max-w-[16rem]"
-                    aria-label="Timezone"
-                  >
+                    className="w-[6.5rem]"
+                    aria-label="Start time"
+                    value={state.startTime}
+                    onChange={(e) => patch({ startTime: e.target.value })}
+                  />
+                )}
+              </PropertyRow>
+              <PropertyRow label={state.allDay ? 'Last day' : 'End'} htmlFor="event-end-date">
+                <Input
+                  id="event-end-date"
+                  type="date"
+                  variant="bare"
+                  className="w-[9.5rem]"
+                  aria-label={state.allDay ? 'Last day' : 'End date'}
+                  value={state.endDate}
+                  onChange={(e) => patch({ endDate: e.target.value })}
+                  onBlur={() => touch('endDate')}
+                  aria-invalid={
+                    touched.has('endDate') && (!isAllDayDate(state.endDate) || !orderValid)
+                      ? true
+                      : undefined
+                  }
+                />
+                {!state.allDay && (
+                  <Input
+                    id="event-end-time"
+                    type="time"
+                    variant="bare"
+                    className="w-[6.5rem]"
+                    aria-label="End time"
+                    value={state.endTime}
+                    onChange={(e) => patch({ endTime: e.target.value })}
+                    aria-invalid={!orderValid ? true : undefined}
+                  />
+                )}
+              </PropertyRow>
+              {startAt && endAt && !orderValid && (
+                <FieldError className="pb-2">The end must not be before the start.</FieldError>
+              )}
+              {!state.allDay &&
+                zoneValid &&
+                state.startTime &&
+                state.endTime &&
+                isAllDayDate(state.startDate) &&
+                isAllDayDate(state.endDate) &&
+                (!startAt || !endAt) && (
+                  <FieldError>
+                    That time does not exist in this timezone. Choose another time.
+                  </FieldError>
+                )}
+              {open &&
+                !state.allDay &&
+                startAt &&
+                endAt &&
+                orderValid &&
+                startAt !== endAt &&
+                !event?.free &&
+                event?.status !== 'cancelled' && (
+                  <AvailabilityNote
+                    startAt={startAt}
+                    endAt={endAt}
+                    timezone={state.timezone}
+                    editingId={event?.id}
+                    repeating={state.recurrence.preset !== 'none'}
+                    move={patch}
+                  />
+                )}
+              {!state.allDay && (
+                <PropertyRow label="Timezone" htmlFor="event-timezone">
+                  <Select value={state.timezone} onValueChange={(timezone) => patch({ timezone })}>
+                    <SelectTrigger
+                      id="event-timezone"
+                      variant="bare"
+                      className="max-w-[16rem]"
+                      aria-label="Timezone"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {!zoneKnown && (
+                        <SelectGroup>
+                          <SelectLabel>Current</SelectLabel>
+                          <SelectItem value={state.timezone}>{state.timezone}</SelectItem>
+                        </SelectGroup>
+                      )}
+                      {ZONE_GROUPS.map((group) => (
+                        <SelectGroup key={group.group}>
+                          <SelectLabel>{group.group}</SelectLabel>
+                          {group.options.map((option) => (
+                            <SelectItem key={option.id} value={option.id}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </PropertyRow>
+              )}
+              <PropertyRow label="Category" htmlFor="event-category">
+                <Select
+                  value={state.category}
+                  onValueChange={(category) =>
+                    patch({ category: category as CalendarEventCategory })
+                  }
+                >
+                  <SelectTrigger id="event-category" variant="bare" aria-label="Category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {!zoneKnown && (
-                      <SelectGroup>
-                        <SelectLabel>Current</SelectLabel>
-                        <SelectItem value={state.timezone}>{state.timezone}</SelectItem>
-                      </SelectGroup>
-                    )}
-                    {ZONE_GROUPS.map((group) => (
-                      <SelectGroup key={group.group}>
-                        <SelectLabel>{group.group}</SelectLabel>
-                        {group.options.map((option) => (
-                          <SelectItem key={option.id} value={option.id}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
+                    {CALENDAR_EVENT_CATEGORIES.map((id) => (
+                      <SelectItem key={id} value={id}>
+                        {getCategory(id).label}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </PropertyRow>
-            )}
-            <PropertyRow label="Category" htmlFor="event-category">
-              <Select
-                value={state.category}
-                onValueChange={(category) => patch({ category: category as CalendarEventCategory })}
-              >
-                <SelectTrigger id="event-category" variant="bare" aria-label="Category">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CALENDAR_EVENT_CATEGORIES.map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {getCategory(id).label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </PropertyRow>
-            <PropertyRow label="Repeat" htmlFor="event-recurrence">
-              <Select
-                value={state.recurrence.preset}
-                onValueChange={(preset) => patchRecurrence({ preset: preset as RecurrencePreset })}
-              >
-                <SelectTrigger id="event-recurrence" variant="bare" aria-label="Repeat">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RECURRENCE_PRESETS.map((preset) => (
-                    <SelectItem key={preset} value={preset}>
-                      {RECURRENCE_PRESET_LABELS[preset]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </PropertyRow>
-            {state.recurrence.preset !== 'none' && state.recurrence.preset !== 'custom' && (
-              <PropertyRow label="Ends" htmlFor="event-recurrence-end">
+              <PropertyRow label="Repeat" htmlFor="event-recurrence">
                 <Select
-                  value={state.recurrence.end.kind}
-                  onValueChange={(kind) =>
-                    patchRecurrence({
-                      end:
-                        kind === 'until'
-                          ? { kind: 'until', date: addDays(state.startDate || '2026-01-01', 90) }
-                          : kind === 'count'
-                            ? { kind: 'count', count: 10 }
-                            : { kind: 'never' }
-                    })
+                  value={state.recurrence.preset}
+                  onValueChange={(preset) =>
+                    patchRecurrence({ preset: preset as RecurrencePreset })
                   }
                 >
-                  <SelectTrigger id="event-recurrence-end" variant="bare" aria-label="Repeat ends">
+                  <SelectTrigger id="event-recurrence" variant="bare" aria-label="Repeat">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="never">Never</SelectItem>
-                    <SelectItem value="until">On date</SelectItem>
-                    <SelectItem value="count">After count</SelectItem>
+                    {RECURRENCE_PRESETS.map((preset) => (
+                      <SelectItem key={preset} value={preset}>
+                        {RECURRENCE_PRESET_LABELS[preset]}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-                {state.recurrence.end.kind === 'until' && (
-                  <Input
-                    type="date"
-                    variant="bare"
-                    className="w-[9.5rem]"
-                    aria-label="Repeat until"
-                    value={state.recurrence.end.date}
-                    onChange={(e) =>
-                      patchRecurrence({ end: { kind: 'until', date: e.target.value } })
-                    }
-                  />
-                )}
-                {state.recurrence.end.kind === 'count' && (
-                  <Input
-                    type="number"
-                    variant="bare"
-                    min={1}
-                    max={999}
-                    aria-label="Number of occurrences"
-                    className="w-16 text-right"
-                    value={state.recurrence.end.count}
-                    onChange={(e) =>
+              </PropertyRow>
+              {state.recurrence.preset !== 'none' && state.recurrence.preset !== 'custom' && (
+                <PropertyRow label="Ends" htmlFor="event-recurrence-end">
+                  <Select
+                    value={state.recurrence.end.kind}
+                    onValueChange={(kind) =>
                       patchRecurrence({
-                        end: { kind: 'count', count: Number(e.target.value) || 1 }
+                        end:
+                          kind === 'until'
+                            ? { kind: 'until', date: addDays(state.startDate || '2026-01-01', 90) }
+                            : kind === 'count'
+                              ? { kind: 'count', count: 10 }
+                              : { kind: 'never' }
                       })
                     }
+                  >
+                    <SelectTrigger
+                      id="event-recurrence-end"
+                      variant="bare"
+                      aria-label="Repeat ends"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="never">Never</SelectItem>
+                      <SelectItem value="until">On date</SelectItem>
+                      <SelectItem value="count">After count</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {state.recurrence.end.kind === 'until' && (
+                    <Input
+                      type="date"
+                      variant="bare"
+                      className="w-[9.5rem]"
+                      aria-label="Repeat until"
+                      min={state.startDate}
+                      value={state.recurrence.end.date}
+                      onChange={(e) =>
+                        patchRecurrence({ end: { kind: 'until', date: e.target.value } })
+                      }
+                    />
+                  )}
+                  {state.recurrence.end.kind === 'count' && (
+                    <Input
+                      type="number"
+                      variant="bare"
+                      min={1}
+                      max={999}
+                      aria-label="Number of occurrences"
+                      className="w-16 text-right"
+                      value={state.recurrence.end.count}
+                      onChange={(e) =>
+                        patchRecurrence({
+                          end: { kind: 'count', count: Number(e.target.value) || 1 }
+                        })
+                      }
+                    />
+                  )}
+                </PropertyRow>
+              )}
+              {state.recurrence.preset !== 'custom' && ruleError && (
+                <FieldError>{ruleError}</FieldError>
+              )}
+              {state.recurrence.preset === 'custom' && (
+                <div className="flex flex-col gap-1 border-b border-line py-3">
+                  <Label htmlFor="event-rrule">RRULE</Label>
+                  <Input
+                    id="event-rrule"
+                    value={state.recurrence.custom}
+                    onChange={(e) => patchRecurrence({ custom: e.target.value })}
+                    onBlur={() => touch('rrule')}
+                    placeholder="FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"
+                    aria-invalid={
+                      touched.has('rrule') && ruleError !== undefined ? true : undefined
+                    }
                   />
-                )}
-              </PropertyRow>
-            )}
-            {state.recurrence.preset === 'custom' && (
-              <div className="flex flex-col gap-1 border-b border-line py-3">
-                <Label htmlFor="event-rrule">RRULE</Label>
-                <Input
-                  id="event-rrule"
-                  value={state.recurrence.custom}
-                  onChange={(e) => patchRecurrence({ custom: e.target.value })}
-                  onBlur={() => touch('rrule')}
-                  placeholder="FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"
-                  aria-invalid={touched.has('rrule') && ruleError !== undefined ? true : undefined}
-                />
-                {touched.has('rrule') && ruleError && <FieldError>{ruleError}</FieldError>}
-              </div>
-            )}
+                  {touched.has('rrule') && ruleError && <FieldError>{ruleError}</FieldError>}
+                </div>
+              )}
 
-            {showLocation ? (
-              <div className="flex flex-col gap-1 border-b border-line py-3">
-                <Label htmlFor="event-location">Location</Label>
-                <Input
-                  id="event-location"
-                  value={state.location}
-                  autoFocus={extras.has('location')}
-                  onChange={(e) => patch({ location: e.target.value })}
-                />
-              </div>
-            ) : null}
-            {showLink ? (
-              <div className="flex flex-col gap-1 border-b border-line py-3">
-                <Label htmlFor="event-url">Link</Label>
-                <Input
-                  id="event-url"
-                  type="url"
-                  inputMode="url"
-                  value={state.url}
-                  autoFocus={extras.has('url')}
-                  onChange={(e) => patch({ url: e.target.value })}
-                  onBlur={() => touch('url')}
-                  placeholder="https://"
-                  aria-invalid={touched.has('url') && !urlValid ? true : undefined}
-                />
-                {touched.has('url') && !urlValid && <FieldError>Enter an http(s) link.</FieldError>}
-              </div>
-            ) : null}
-            {showDescription ? (
-              <div className="flex flex-col gap-1 border-b border-line py-3">
-                <Label htmlFor="event-description">Description</Label>
-                <Textarea
-                  id="event-description"
-                  value={state.description}
-                  autoFocus={extras.has('description')}
-                  onChange={(e) => patch({ description: e.target.value })}
-                  rows={2}
-                />
-              </div>
-            ) : null}
-            {(!showLocation || !showLink || !showDescription) && (
-              // One quiet row for whatever is still optional, so the default form stays short enough
-              // to show its footer in a short window.
-              <div
-                data-slot="add-row-group"
-                className={cn(propertyRowClass, 'flex-wrap justify-start gap-x-6 gap-y-1')}
-              >
-                {!showLocation && (
-                  <AddChip onClick={() => reveal('location')}>Add location</AddChip>
-                )}
-                {!showLink && <AddChip onClick={() => reveal('url')}>Add link</AddChip>}
-                {!showDescription && (
-                  <AddChip onClick={() => reveal('description')}>Add description</AddChip>
-                )}
-              </div>
+              {showLocation ? (
+                <div className="flex flex-col gap-1 border-b border-line py-3">
+                  <Label htmlFor="event-location">Location</Label>
+                  <Input
+                    id="event-location"
+                    value={state.location}
+                    autoFocus={extras.has('location')}
+                    onChange={(e) => patch({ location: e.target.value })}
+                  />
+                </div>
+              ) : null}
+              {showLink ? (
+                <div className="flex flex-col gap-1 border-b border-line py-3">
+                  <Label htmlFor="event-url">Link</Label>
+                  <Input
+                    id="event-url"
+                    type="url"
+                    inputMode="url"
+                    value={state.url}
+                    autoFocus={extras.has('url')}
+                    onChange={(e) => patch({ url: e.target.value })}
+                    onBlur={() => touch('url')}
+                    placeholder="https://"
+                    aria-invalid={touched.has('url') && !urlValid ? true : undefined}
+                  />
+                  {touched.has('url') && !urlValid && (
+                    <FieldError>Enter an http(s) link.</FieldError>
+                  )}
+                </div>
+              ) : null}
+              {showDescription ? (
+                <div className="flex flex-col gap-1 border-b border-line py-3">
+                  <Label htmlFor="event-description">Description</Label>
+                  <Textarea
+                    id="event-description"
+                    value={state.description}
+                    autoFocus={extras.has('description')}
+                    onChange={(e) => patch({ description: e.target.value })}
+                    rows={2}
+                  />
+                </div>
+              ) : null}
+              {(!showLocation || !showLink || !showDescription) && (
+                // One quiet row for whatever is still optional, so the default form stays short enough
+                // to show its footer in a short window.
+                <div
+                  data-slot="add-row-group"
+                  className={cn(propertyRowClass, 'flex-wrap justify-start gap-x-6 gap-y-1')}
+                >
+                  {!showLocation && (
+                    <AddChip onClick={() => reveal('location')}>Add location</AddChip>
+                  )}
+                  {!showLink && <AddChip onClick={() => reveal('url')}>Add link</AddChip>}
+                  {!showDescription && (
+                    <AddChip onClick={() => reveal('description')}>Add description</AddChip>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {preview && (
+              <p className="tabular -mt-2 text-xs text-ink-3" data-testid="event-preview">
+                {preview}
+              </p>
             )}
           </div>
-
-          {preview && (
-            <p className="tabular -mt-2 text-xs text-ink-3" data-testid="event-preview">
-              {preview}
-            </p>
-          )}
-
-          <DialogFooter className="sm:justify-between">
+          <DialogFooter className="shrink-0 pt-4 sm:justify-between">
             <div>
               {event && (
                 <Button

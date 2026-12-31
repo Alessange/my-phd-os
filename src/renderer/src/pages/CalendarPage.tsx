@@ -9,6 +9,7 @@ import {
   compareInstants,
   parseInstant,
   startOfDayInZone,
+  wallTimeToInstant,
   todayInZone
 } from '@shared/dates'
 import {
@@ -177,6 +178,7 @@ export default function CalendarPage(): React.JSX.Element {
   const conflicts = useMemo(() => findConflicts(visibleRange), [visibleRange])
   const nextConflict = conflicts.find((c) => compareInstants(c.end, nowMinute) > 0)
   const conflictKeys = new Set(conflicts.flatMap((c) => c.items.map((o) => o.key)))
+  const missingCalendars = Math.max(allEvents.externalMissing, rangeEvents.externalMissing)
   const labels = Array.from(
     new Set(
       visibleRange
@@ -184,7 +186,9 @@ export default function CalendarPage(): React.JSX.Element {
         .flatMap((o) => sourceName(o.event).split(' + '))
     )
   ).sort()
-  const selected = isolate && labels.includes(isolate) ? isolate : undefined
+  // Keep the selected account visible even when it has no meetings in the next week.
+  const selected = allEvents.connected ? isolate : undefined
+  if (selected && !labels.includes(selected)) labels.push(selected)
   const boardOccurrences = applyOccurrenceFilters(visibleRange, { categories }).filter(
     (o) => !selected || sourceName(o.event).split(' + ').includes(selected)
   )
@@ -247,10 +251,26 @@ export default function CalendarPage(): React.JSX.Element {
   }
   const goToday = useCallback(() => setDate(todayInZone(zone, nowMinute)), [zone, nowMinute])
   const openCreate = useCallback(() => {
-    setSlot(undefined)
+    const day =
+      date !== todayKey &&
+      (view === 'timeGridDay' ||
+        !range ||
+        todayKey < range.start.slice(0, 10) ||
+        todayKey >= range.end.slice(0, 10))
+        ? date
+        : undefined
+    setSlot(
+      day
+        ? {
+            startAt: wallTimeToInstant(day + 'T09:00', zone),
+            endAt: wallTimeToInstant(day + 'T10:00', zone),
+            allDay: false
+          }
+        : undefined
+    )
     setEditing(undefined)
     setFormOpen(true)
-  }, [])
+  }, [date, todayKey, range, view, zone])
   const openImport = useCallback(() => {
     setDropped(undefined)
     setImportOpen(true)
@@ -273,6 +293,11 @@ export default function CalendarPage(): React.JSX.Element {
   useCommandListener('calendar:view', changeView)
 
   // Deep links (derived during render; each tracks the param's current value).
+  const [lastViewParam, setLastViewParam] = useState<string>()
+  if (params.view !== lastViewParam) {
+    setLastViewParam(params.view)
+    if (isView(params.view)) setViewState(params.view)
+  }
   const [lastDateParam, setLastDateParam] = useState<string | undefined>()
   if (params.date !== lastDateParam) {
     setLastDateParam(params.date)
@@ -280,7 +305,10 @@ export default function CalendarPage(): React.JSX.Element {
   }
   const [lastEventParam, setLastEventParam] = useState<string | undefined>()
   if (params.eventId !== lastEventParam) {
-    const target = params.eventId ? everything.find((e) => e.id === params.eventId) : undefined
+    const target = params.eventId
+      ? (everything.find((e) => e.id === params.eventId) ??
+        rangeEvents.data?.find((e) => e.id === params.eventId))
+      : undefined
     if (params.eventId === undefined || target) {
       setLastEventParam(params.eventId)
       if (target) {
@@ -349,7 +377,7 @@ export default function CalendarPage(): React.JSX.Element {
   }
 
   const isEmpty = !allEvents.connected && allEvents.isSuccess && everything.length === 0
-  const timeZone = zone.ianaName ?? 'UTC'
+  const timeZone = zone.ianaName ?? zone.luxonZone.name
 
   let body: React.ReactNode
   if (allEvents.isPending) {
@@ -396,6 +424,10 @@ export default function CalendarPage(): React.JSX.Element {
           events={fcEvents}
           scrollTime={scrollTime}
           onDatesSet={onDatesSet}
+          onOpenDay={(day) => {
+            setDate(day)
+            setView('timeGridDay')
+          }}
           onSelectSlot={onSelectSlot}
           onEventClick={onEventClick}
           onEventChange={onEventChange}
@@ -428,9 +460,13 @@ export default function CalendarPage(): React.JSX.Element {
             ? `Next: ${nextOccurrence.event.title} ${format.formatRelative(occurrenceStartInstant(nextOccurrence, zone), nowMinute)}`
             : EMPTY_STATES.nextEvent.title}
         </p>
-        {(allEvents.externalError || rangeEvents.externalError) && (
+        {(allEvents.externalError || rangeEvents.externalError || missingCalendars > 0) && (
           <p role="alert" className="text-sm text-signal">
-            Apple Calendar unavailable.{' '}
+            {allEvents.externalError || rangeEvents.externalError
+              ? 'Apple Calendar unavailable.'
+              : missingCalendars === 1
+                ? 'One connected calendar is unavailable.'
+                : String(missingCalendars) + ' connected calendars are unavailable.'}{' '}
             <button
               type="button"
               className="link"
@@ -505,7 +541,8 @@ export default function CalendarPage(): React.JSX.Element {
         {nextConflict && (
           <PanelSection title="Next conflict">
             <p className="tabular text-sm text-signal">
-              {format.formatWeekday(nextConflict.start)} · {format.formatTime(nextConflict.start)} –{' '}
+              {format.formatWeekday(nextConflict.start, 'short')}{' '}
+              {format.formatDate(nextConflict.start)} · {format.formatTime(nextConflict.start)} –{' '}
               {format.formatTime(nextConflict.end)}
             </p>
             <div className="flex flex-col gap-2">

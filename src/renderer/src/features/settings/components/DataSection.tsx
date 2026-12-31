@@ -193,7 +193,7 @@ export function DataSection(): React.JSX.Element {
 
       <SettingRow
         label="JSON backup"
-        description="Includes to-dos, focus history and money entries. Apple reminder links stay on this Mac. Keep the exported file private."
+        description="Unencrypted local records, including money entries. Keep the file private. Live Apple calendars, reminder links and API keys are excluded."
       >
         <TextAction onClick={runExport} disabled={exportBackup.isPending}>
           Export backup…
@@ -205,7 +205,7 @@ export function DataSection(): React.JSX.Element {
 
       <SettingRow
         label="Calendar export"
-        description="All calendar events as an .ics file. One source, a date range or selected events is exported from the Calendar page."
+        description="Local and imported events as an .ics file. To export a single source or date range, use the Calendar page."
       >
         <TextAction onClick={runExportCalendar} disabled={exportCalendar.isPending}>
           Export calendar (.ics)…

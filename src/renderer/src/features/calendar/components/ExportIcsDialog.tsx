@@ -83,8 +83,8 @@ export function ExportIcsDialog({
         <DialogHeader>
           <DialogTitle>Export calendar (.ics)</DialogTitle>
           <DialogDescription>
-            UID, title, description, location, times, timezone, all-day state and recurrence are
-            preserved.
+            Exports local and imported events, including their notes and links. Connected Apple
+            calendars are excluded.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -98,6 +98,15 @@ export function ExportIcsDialog({
               { value: 'range', label: 'Date range' }
             ]}
           />
+          <p className="text-sm text-ink-2">
+            {kind === 'range'
+              ? 'Only visible sources. Meetings that overlap these dates in ' +
+                (zone.ianaName ?? zone.label) +
+                ' are included in full. Repeats become individual events.'
+              : kind === 'all'
+                ? 'Includes hidden sources and complete repeating series.'
+                : 'Includes complete repeating series from the chosen source.'}
+          </p>
           {kind === 'source' && (
             <Select value={sourceId} onValueChange={setSourceId}>
               <SelectTrigger className="w-full" aria-label="Source to export">

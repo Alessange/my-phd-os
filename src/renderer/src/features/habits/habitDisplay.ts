@@ -1,13 +1,22 @@
 import { addDays, compareDateKeys, startOfWeek } from '@shared/dates'
 import { isDueOn } from '@shared/habits/streaks'
-import type { Habit } from '@shared/types/habit'
+import type { Habit, HabitCompletion } from '@shared/types/habit'
 
-/**
- * Days of completions fetched for streaks and the grid. Streaks are computed from the fetched
- * window, so it is well over a year: a long streak is shown in full. The Habits page and the
- * Calendar panel use the same value so they share one cached query.
- */
-export const HISTORY_DAYS = 400
+/** The range query is inclusive. Streaks use all recorded days, including imported history. */
+export const HISTORY_START = '0001-01-01'
+
+/** Group once per query result, so each habit only scans its own history. */
+export const groupCompletions = (
+  entries: readonly HabitCompletion[]
+): Map<string, HabitCompletion[]> => {
+  const grouped = new Map<string, HabitCompletion[]>()
+  for (const entry of entries) {
+    const existing = grouped.get(entry.habitId)
+    if (existing) existing.push(entry)
+    else grouped.set(entry.habitId, [entry])
+  }
+  return grouped
+}
 
 /** Weeks shown in the completion grid. */
 export const HEATMAP_WEEKS = 10
@@ -62,9 +71,11 @@ export const weekProgress = (
   habit: Habit,
   completedSet: ReadonlySet<string>,
   todayKey: string,
-  weekStartsOn: 0 | 1
+  weekStartsOn: 0 | 1,
+  sinceKey: string
 ): WeekProgress => {
-  const start = startOfWeek(todayKey, weekStartsOn)
+  const weekStart = startOfWeek(todayKey, weekStartsOn)
+  const start = sinceKey > weekStart ? sinceKey : weekStart
   let done = 0
   let due = 0
   for (let d = start; compareDateKeys(d, todayKey) <= 0; d = addDays(d, 1)) {

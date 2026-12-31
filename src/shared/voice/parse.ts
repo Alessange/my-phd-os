@@ -38,6 +38,9 @@ function usable(title: string): boolean {
   return (
     !!title.trim() &&
     !/^(?:半|钟|分|到|至|[\d零〇一二两三四五六七八九十]+分?$)/.test(title) &&
+    !/^(?:再到|之一|之前|以后|左右)|[零〇一二两三四五六七八九十\d]点|\b(?:at \d+(?:am|pm)?|in \d+ (?:minutes?|hours?)|or)\b/i.test(
+      title
+    ) &&
     !/[,;。!?]|提醒我|然后|还要|以及|并且|再帮我|再加|还有|同时|今天|明天|后天|\d:\d|\b(?:and|then|also|remind|tomorrow|today|yesterday|every|next)\b/i.test(
       title
     )
@@ -70,7 +73,10 @@ const range = new RegExp('^' + dayPart + zhTime + '(?:到|至|-)' + dayPart + zh
 const exact = new RegExp('^' + dayPart + zhTime + ',?(.+)$')
 
 function chinese(raw: string, today: string, now: string, zone: ZoneInput): VoiceAction | null {
-  const text = raw.replace(/^(?:请)?(?:帮我|麻烦你)?/, '').replace(/\s/g, '')
+  // Remove dictation pauses around the time while preserving spaces in mixed-language titles.
+  const text = raw
+    .replace(/^(?:请)?(?:帮我|麻烦你)?/, '')
+    .replace(/(?<![a-z])\s+|\s+(?![a-z])/gi, '')
   const leading = text.startsWith('提醒我')
   const rest = text.replace(/^(?:提醒我|安排(?:一下)?)/, '')
   const relative =
@@ -162,7 +168,7 @@ export function parseCommand(
   if (plan)
     return [{ type: 'plan', date: addDays(today, ['今天', '明天', '后天'].indexOf(plan[1])) }]
   const blocked =
-    /别|不|没|取消|删除|改成|能否|可以|[?]|吗$|每[天周月]|\b(?:not|never|cancel|delete|every|\w+n['’]t)\b/i.test(
+    /别|不|没|取消|删除|改成|能否|可以|如果|假设|要是|[?]|吗$|每[天周月]|\b(?:not|never|cancel|delete|every|\w+n['’]t)\b/i.test(
       normalized
     )
   const action = blocked

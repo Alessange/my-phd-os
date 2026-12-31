@@ -44,7 +44,12 @@ export function useCalendarEvents(
 ): Pick<
   UseQueryResult<CalendarEvent[], unknown>,
   'isPending' | 'isError' | 'isSuccess' | 'data' | 'error' | 'refetch'
-> & { connected: boolean; externalError: Error | null; externalPending: boolean } {
+> & {
+  connected: boolean
+  externalError: Error | null
+  externalPending: boolean
+  externalMissing: number
+} {
   const enabled = options.enabled ?? true
   const local = useQuery({
     queryKey: queryKeys.calendar.events(filter),
@@ -62,27 +67,34 @@ export function useCalendarEvents(
     start: filter?.rangeStart ?? startOfDayInZone(addDays(today, -7), zone),
     end: filter?.rangeEnd ?? startOfDayInZone(addDays(today, 45), zone)
   }
-  const active = !!link.data && link.data.mode !== 'off'
+  const active = link.isSuccess && link.data.mode !== 'off'
   const apple = useQuery({
-    queryKey: [...queryKeys.calendar.all, 'apple', link.data, range],
-    queryFn: () => api('calendar:external', range),
+    queryKey: [...queryKeys.calendar.all, 'apple', link.data, range, zone.ianaName ?? zone.label],
+    queryFn: async ({ signal }) => {
+      // Skip frames superseded during rapid navigation before starting a native read.
+      await new Promise<void>((resolve) => setTimeout(resolve, 40))
+      signal.throwIfAborted()
+      return api('calendar:external', range)
+    },
     enabled: enabled && active,
     refetchInterval: 60000,
     refetchOnWindowFocus: 'always',
     gcTime: 0,
     retry: false
   })
-  const failed = active && apple.isError
+  const result = active && apple.isSuccess ? apple.data : undefined
+  const overlay = Array.isArray(result) ? result : result?.events
   const data = useMemo(() => {
-    if (!local.data || !active || failed || !apple.data?.length) return local.data
-    return [...local.data, ...apple.data]
-  }, [active, failed, apple.data, local.data])
+    if (!local.data || !overlay?.length) return local.data
+    return [...local.data, ...overlay]
+  }, [overlay, local.data])
   return {
     ...local,
     data,
     connected: active,
     externalError: link.error ?? (active ? apple.error : null),
-    externalPending: link.isPending || (active && apple.isPending)
+    externalMissing: !result || Array.isArray(result) ? 0 : result.missing,
+    externalPending: enabled && (link.isPending || (active && apple.isPending))
   }
 }
 

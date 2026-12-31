@@ -188,3 +188,47 @@ describe('expandOccurrences', () => {
     })
   })
 })
+
+it('includes a floating multi-day recurrence in a short window far from its start zone', () => {
+  const trip = event({
+    id: 'trip',
+    title: 'Travel',
+    startAt: '2026-09-07',
+    endAt: '2026-09-12',
+    allDay: true,
+    recurrenceRule: 'FREQ=WEEKLY;COUNT=2'
+  })
+  const range = { start: '2026-09-18T00:00:00+14:00', end: '2026-09-18T00:30:00+14:00' }
+  expect(expandOccurrences([trip], range, 'Pacific/Kiritimati')).toMatchObject([
+    { startAt: '2026-09-14', endAt: '2026-09-19' }
+  ])
+})
+
+it('includes explicit floating recurrence dates and sorts instants by time, regardless of offset', () => {
+  const extra = event({
+    id: 'extra',
+    title: 'Break',
+    allDay: true,
+    startAt: '2026-08-10',
+    endAt: '2026-08-11',
+    rdates: ['2026-09-01']
+  })
+  const a = event({
+    id: 'a',
+    title: 'A',
+    startAt: '2026-09-01T12:30:00+08:00',
+    endAt: '2026-09-01T14:00:00+08:00'
+  })
+  const b = event({
+    id: 'b',
+    title: 'B',
+    startAt: '2026-09-01T06:00:00Z',
+    endAt: '2026-09-01T07:00:00Z'
+  })
+  const rows = expandOccurrences(
+    [b, a, extra],
+    { start: '2026-09-01T00:00:00Z', end: '2026-09-01T09:00:00Z' },
+    'UTC'
+  )
+  expect(rows.map((o) => o.key)).toEqual(['extra@2026-09-01', 'a', 'b'])
+})

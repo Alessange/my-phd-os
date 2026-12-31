@@ -18,6 +18,13 @@ export const duration = (ms: number): string => {
     : `${mins} min`
 }
 
+interface FocusSlice {
+  session: FocusSession
+  from: number
+  ms: number
+  running: boolean
+}
+
 /** Split the elapsed interval at real local midnights, including 23- and 25-hour days. */
 export function sessionsInPeriod(
   sessions: FocusSession[],
@@ -25,13 +32,34 @@ export function sessionsInPeriod(
   days: number,
   zone: ZoneInput,
   now: string
-): { session: FocusSession; ms: number }[] {
+): FocusSlice[] {
   const start = Date.parse(startOfDayInZone(startDay, zone))
   const end = Date.parse(startOfDayInZone(addDays(startDay, days), zone))
   return sessions.flatMap((session) => {
     const a = Date.parse(session.startedAt)
     const b = Date.parse(session.endedAt ?? now)
     if (a >= end || b < start || (b === start && a < start)) return []
-    return [{ session, ms: Math.max(0, Math.min(b, end) - Math.max(a, start)) }]
+    const from = Math.max(a, start)
+    return [
+      {
+        session,
+        from,
+        ms: Math.max(0, Math.min(b, end) - from),
+        running: !session.endedAt && b < end
+      }
+    ]
   })
+}
+
+/** Two merged backup histories can cover the same minutes. Keep every entry in
+ * the log but count the time only once, even with nested or unsorted sessions. */
+export function focusedTime(slices: FocusSlice[]): number {
+  let total = 0
+  let until = -Infinity
+  for (const { from, ms } of [...slices].sort((a, b) => a.from - b.from)) {
+    const end = from + ms
+    total += Math.max(0, end - Math.max(from, until))
+    until = Math.max(until, end)
+  }
+  return total
 }

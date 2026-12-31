@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   ConferenceDeadlineChangeView,
   ConferenceDeadlineView,
@@ -11,6 +11,7 @@ import type {
 import { useNavigation } from '@renderer/app/navigation'
 import { renderWithProviders } from '@renderer/test/renderWithProviders'
 import { windowApi } from '../../../../../../tests/setup/renderer'
+import { useConferenceTime, withCurrentStatus } from '../useConferenceTime'
 import { ConferenceDeadlinesTab } from './ConferenceDeadlinesTab'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -212,6 +213,46 @@ describe('ConferenceDeadlinesTab', () => {
     const icse = await screen.findByRole('button', { name: 'ICSE 2027' })
     expect(within(icse).getByText('Passed')).toBeInTheDocument()
     expect(screen.getByTestId('refresh-indicator')).toHaveTextContent('CCF Deadlines list updated')
+  })
+
+  it('switches a mounted countdown to passed on the tick after the exact cutoff', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-02T10:12:03Z'))
+    const record = { ...NEURIPS, deadlineAt: '2026-09-02T10:12:05Z' }
+    const { result } = renderHook(() => withCurrentStatus(record, useConferenceTime([record])))
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(result.current.status).toBe('upcoming')
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(result.current.status).toBe('passed')
+    expect(record.status).toBe('upcoming')
+  })
+
+  it('uses the live cutoff for the lead, passed filter and picker before a cache refresh', async () => {
+    const stale = [
+      { ...ICSE_PASSED, status: 'upcoming' as const, deadlineAt: at(-2 / 1440) },
+      { ...NEURIPS, status: 'passed' as const },
+      ICML_TBD
+    ]
+    windowApi.respond('conferences:listFollowed', stale)
+    windowApi.respond('conferences:listDeadlines', stale)
+    renderWithProviders(<ConferenceDeadlinesTab />)
+    expect(await screen.findByTestId('board-summary')).toHaveTextContent(
+      '2 conferences · next: NeurIPS 2027 in'
+    )
+    expect(screen.queryByRole('button', { name: 'ICSE 2027' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: 'Show passed' }))
+    const passed = await screen.findByRole('button', { name: 'ICSE 2027' })
+    expect(within(passed).getByText('Passed')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add conference' }))
+    const dialog = await screen.findByRole('dialog')
+    const results = await within(dialog).findByRole('list', { name: 'Search results' })
+    expect(results).toHaveTextContent('NeurIPS')
+    expect(results).not.toHaveTextContent('ICSE')
+    expect(stale[0].status).toBe('upcoming')
   })
 
   it('opens the sheet from the timeline marker even when its label does not fit', async () => {

@@ -288,3 +288,53 @@ describe('JSON backup (spec §17, §25)', () => {
     expect(takePreview(stale, 1_000 + PREVIEW_TTL_MS + 1)).toBeUndefined()
   })
 })
+
+describe('safe restore boundaries', () => {
+  const meta = { appVersion: '0.2.0', exportedAt: '2028-02-12T15:00:00.000Z' }
+  it('declines an unknown-only backup before the user can choose Replace', () => {
+    const file = collectBackup(db, meta)
+    const path = join(dir, 'unknown-only.json')
+    writeFileSync(path, JSON.stringify({ ...file, tables: { app_meta: [] } }))
+    expect(readBackupFile(path, currentSchemaVersion(db))).toMatchObject({
+      ok: false,
+      code: 'INVALID_BACKUP'
+    })
+  })
+
+  it('refuses destructive replacement with a partial backup but allows a merge', () => {
+    const file = collectBackup(db, meta)
+    const existing = todos.createTodo(db, { title: 'Existing item' })
+    delete file.tables.todos
+    expect(() => applyBackup(db, file, 'replace')).toThrowError(/incomplete/)
+    expect(todos.listTodos(db)).toEqual([existing])
+    applyBackup(db, file, 'merge')
+    expect(todos.listTodos(db)).toEqual([existing])
+  })
+
+  it('can still replace from a complete legacy export from before activity tracking', () => {
+    seed()
+    const file = collectBackup(db, meta)
+    file.schemaVersion = 1
+    delete file.tables.todos
+    delete file.tables.money_entries
+    delete file.tables.focus_sessions
+    clearAllUserData(db)
+    expect(applyBackup(db, file, 'replace')).toMatchObject({ calendarEvents: 1, habits: 1 })
+  })
+
+  it.each(['replace', 'merge'] as const)(
+    'ignores injected device-specific window settings in %s mode',
+    (mode) => {
+      const windowState = { width: 1100, height: 760, isMaximized: false }
+      settings.setWindowState(db, windowState)
+      const file = collectBackup(db, meta)
+      file.tables.settings!.push({
+        key: 'window',
+        value_json: '{"width":5,"height":5}',
+        updated_at: meta.exportedAt
+      })
+      applyBackup(db, file, mode)
+      expect(settings.getWindowState(db)).toMatchObject(windowState)
+    }
+  )
+})

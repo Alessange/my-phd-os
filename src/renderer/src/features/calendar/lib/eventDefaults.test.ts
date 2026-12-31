@@ -48,3 +48,14 @@ describe('defaultEventTimes', () => {
     })
   })
 })
+
+it('avoids offering a nonexistent or ambiguous hour as an editable time slot', () => {
+  expect(defaultEventTimes('2026-03-08T09:20:00Z', ZONE)).toMatchObject({
+    startTime: '03:00',
+    endTime: '04:00'
+  })
+  expect(defaultEventTimes('2026-11-01T07:20:00Z', ZONE)).toMatchObject({
+    startTime: '02:00',
+    endTime: '03:00'
+  })
+})

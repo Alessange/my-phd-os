@@ -104,6 +104,40 @@ describe('unifyOccurrences', () => {
     ])
   })
 
+  it('shows current Apple details and availability over an old imported snapshot', () => {
+    const imported = meeting('file', '09:00', '10:00', {
+      meetingKey: apple.meetingKey,
+      importedUid: 'ics-id',
+      title: 'Old room',
+      url: 'https://example.org/old',
+      sourceLabel: 'Imported'
+    })
+    const live = meeting('apple', '09:00', '10:00', { ...apple, title: 'New room', free: true })
+    const [merged] = unifyOccurrences([imported, live])
+    expect(merged.key).toBe('file')
+    expect(merged.event).toMatchObject({
+      title: 'New room',
+      free: true,
+      sourceLabel: 'Imported + Work · Main'
+    })
+    expect(merged.event.url).toBeUndefined()
+    expect(findConflicts([imported, live, meeting('other')])).toEqual([])
+  })
+
+  it('preserves cancellation and never uses an outdated cancelled meeting link', () => {
+    const old = meeting('old', '09:00', '10:00', {
+      ...apple,
+      status: 'cancelled',
+      title: 'Old title',
+      url: 'https://example.org/stale'
+    })
+    const current = meeting('new', '09:00', '10:00', { ...apple, title: 'Updated meeting' })
+    const [merged] = unifyOccurrences([old, current])
+    expect(merged.event.title).toBe('Updated meeting')
+    expect(merged.event.url).toBeUndefined()
+    expect(unifyOccurrences([old, { ...old, key: 'copy' }])[0].event.status).toBe('cancelled')
+  })
+
   it('separates floating dates from timed events, even with identical UTC boundaries', () => {
     const date = meeting('date', undefined, undefined, {
       ...apple,

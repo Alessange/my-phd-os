@@ -9,6 +9,7 @@ import { OK } from './shared'
 let current: AbortController | undefined
 export function cancelVoice(): void {
   current?.abort()
+  current = undefined
 }
 export const voiceHandlers = {
   'voice:listen': async ({ locale }, ctx) => {
@@ -22,7 +23,7 @@ export const voiceHandlers = {
           win.webContents.send('voice:listening', { ready: true })
       })
     } finally {
-      current = undefined
+      if (current === controller) current = undefined
     }
   },
   'voice:stop': () => {
@@ -35,12 +36,28 @@ export const voiceHandlers = {
   },
   'voice:status': (_, ctx) => status(ctx.db, ctx.paths.userData, ctx.now()),
   'voice:key': async ({ key }, ctx) => {
+    cancelVoice()
     await storeKey(ctx.paths.userData, key)
     return status(ctx.db, ctx.paths.userData, ctx.now())
   },
   'voice:interpret': async ({ text, currency }, ctx) => {
-    const auth = await loadKey(ctx.paths.userData)
-    return interpret(ctx.db, auth, text, currency, ctx.now(), getSettings(ctx.db).timezone)
+    if (current) throw new AppError('CONFLICT', 'A voice command is already in progress.')
+    const controller = new AbortController()
+    current = controller
+    try {
+      const auth = await loadKey(ctx.paths.userData)
+      return await interpret(
+        ctx.db,
+        auth,
+        text,
+        currency,
+        ctx.now(),
+        getSettings(ctx.db).timezone,
+        controller.signal
+      )
+    } finally {
+      if (current === controller) current = undefined
+    }
   },
   'voice:commit': (actions, ctx) => commitVoice(ctx.db, actions, ctx.now())
 } satisfies Partial<Handlers>

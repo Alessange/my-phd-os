@@ -1,5 +1,6 @@
 import { RRule, rrulestr } from 'rrule'
 import { DateTime } from 'luxon'
+import { resolveZone, isAllDayDate } from '@shared/dates'
 
 /**
  * Small, honest recurrence model for the event editor: a handful of presets plus a raw RRULE for
@@ -43,7 +44,8 @@ const WEEKDAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 /** Builds the RRULE text (without the `RRULE:` prefix) from the draft and the event's start date key. */
 export const buildRecurrenceRule = (
   draft: RecurrenceDraft,
-  startDateKey: string
+  startDateKey: string,
+  timezone: string | null = 'UTC'
 ): string | undefined => {
   if (draft.preset === 'none') return undefined
   if (draft.preset === 'custom') return draft.custom.trim().replace(/^RRULE:/i, '') || undefined
@@ -66,12 +68,27 @@ export const buildRecurrenceRule = (
       parts.push('FREQ=YEARLY')
       break
   }
-  if (draft.end.kind === 'until') parts.push(`UNTIL=${draft.end.date.replace(/-/g, '')}T235959Z`)
+  if (draft.end.kind === 'until' && isAllDayDate(draft.end.date)) {
+    // The user chooses an inclusive local date. RFC 5545 expresses a timed UNTIL in UTC.
+    const until =
+      timezone === null
+        ? draft.end.date.replace(/-/g, '')
+        : DateTime.fromISO(draft.end.date, { zone: resolveZone(timezone).luxonZone })
+            .endOf('day')
+            .toUTC()
+            .toFormat("yyyyMMdd'T'HHmmss'Z'")
+    parts.push('UNTIL=' + until)
+  }
   if (draft.end.kind === 'count') parts.push(`COUNT=${Math.max(1, Math.round(draft.end.count))}`)
   return parts.join(';')
 }
 
-const parseEnd = (rule: string): RecurrenceEnd => {
+const parseEnd = (rule: string, timezone: string | null): RecurrenceEnd => {
+  const utc = /UNTIL=(\d{8}T\d{6}Z)/.exec(rule)?.[1]
+  if (utc && timezone) {
+    const date = DateTime.fromISO(utc, { zone: resolveZone(timezone).luxonZone }).toISODate()
+    if (date) return { kind: 'until', date }
+  }
   const until = /UNTIL=(\d{4})(\d{2})(\d{2})/.exec(rule)
   if (until) return { kind: 'until', date: `${until[1]}-${until[2]}-${until[3]}` }
   const count = /COUNT=(\d+)/.exec(rule)
@@ -82,10 +99,11 @@ const parseEnd = (rule: string): RecurrenceEnd => {
 /** Recognises rules the editor produced (any part order); everything else is `custom`. */
 export const recurrenceDraftFromRule = (
   rule: string | undefined,
-  startDateKey: string
+  startDateKey: string,
+  timezone: string | null = 'UTC'
 ): RecurrenceDraft => {
   if (!rule) return { preset: 'none', end: { kind: 'never' }, custom: '' }
-  const end = parseEnd(rule)
+  const end = parseEnd(rule, timezone)
   const stripped = rule
     .split(';')
     .filter((part) => !/^(UNTIL|COUNT)=/.test(part))

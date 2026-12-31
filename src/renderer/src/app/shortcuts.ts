@@ -8,8 +8,26 @@ import { useCommandPalette } from './commands'
 import { isPageId, useNavigation } from './navigation'
 import { triggerQuickCreate } from './quickCreate'
 
+// Menu commands have no key target. Inspect the open editor even when a button or a
+// portalled select holds focus. Search fields in the picker and palette are not drafts.
+const editorOpen = (command?: AppCommandId): boolean => {
+  const dialogs = document.querySelectorAll('[data-slot="dialog-content"][data-state="open"]')
+  for (const dialog of dialogs) {
+    if (dialog.getAttribute('data-voice-command') === 'true') {
+      if (command !== 'voice') return true
+    } else if (
+      dialog.querySelector(
+        'form, textarea, input:not([type="search"]):not([data-slot="command-input"]), [contenteditable="true"]'
+      )
+    )
+      return true
+  }
+  return false
+}
+
 /** Single entry point for menu accelerators (`app:command`), keyboard shortcuts and the palette. */
 export const runAppCommand = (command: AppCommandId, args: Record<string, string> = {}): void => {
+  if (command !== 'closeOverlay' && editorOpen(command)) return
   const { navigate, page } = useNavigation.getState()
   const palette = useCommandPalette.getState()
   switch (command) {
@@ -93,9 +111,9 @@ export const useGlobalShortcuts = (): void => {
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
     const offCommand = onEvent('app:command', ({ command, args }) => runAppCommand(command, args))
-    const offNavigate = onEvent('app:navigate', ({ page, params }) =>
-      useNavigation.getState().navigate(page, params)
-    )
+    const offNavigate = onEvent('app:navigate', ({ page, params }) => {
+      if (!editorOpen()) useNavigation.getState().navigate(page, params)
+    })
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
       offCommand()

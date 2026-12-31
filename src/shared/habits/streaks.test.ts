@@ -145,6 +145,25 @@ describe('calculateHabitStreak (weekly)', () => {
 })
 
 describe('calculateLongestStreak', () => {
+  it('handles sparse imports and runs longer than twelve years without a calendar walk limit', () => {
+    const years = Array.from({ length: 4800 }, (_, index) =>
+      new Date(Date.parse(TODAY) - index * 86_400_000).toISOString().slice(0, 10)
+    )
+    const history = set('1980-11-01', ...years)
+    expect(calculateHabitStreak(daily, history, TODAY, MON)).toBe(4800)
+    expect(calculateLongestStreak(daily, history, TODAY, MON)).toBe(4800)
+    const sparse = set('1999-02-01', '2026-09-04', '2026-08-31', '2026-09-02')
+    expect(calculateLongestStreak(mwf, sparse, TODAY, MON)).toBe(3)
+    expect(calculateHabitStreak(mwf, sparse, '2026-09-06', MON)).toBe(3)
+    expect(calculateHabitStreak(mwf, sparse, '2026-09-08', MON)).toBe(0)
+  })
+  it('groups weekly targets by the selected week start and ignores future completions', () => {
+    const weekly2: HabitFrequency = { type: 'weekly', targetCount: 2 }
+    const history = set('2026-09-05', '2026-08-30', '2026-08-31', '2026-08-23', '2026-08-24')
+    expect(calculateHabitStreak(weekly2, history, TODAY, SUN)).toBe(2)
+    expect(calculateHabitStreak(weekly2, history, TODAY, MON)).toBe(1)
+    expect(calculateLongestStreak(weekly2, history, TODAY, MON)).toBe(1)
+  })
   it('finds the longest daily run even with earlier gaps', () => {
     // 8/28 done, 8/29..9/1 missing, then 9/2-9/4 run of 3
     expect(

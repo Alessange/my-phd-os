@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readImport, writePrivateExport } from './privateFile'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   BACKUP_FORMAT,
@@ -54,30 +54,22 @@ export const collectBackup = (
 
 /** Writes the backup atomically (temp file + rename) as readable JSON. */
 export const writeBackupFile = (path: string, backup: BackupFile): void => {
-  const tmp = `${path}.tmp-${randomUUID().slice(0, 8)}`
-  try {
-    writeFileSync(tmp, JSON.stringify(backup, null, 2), 'utf8')
-    renameSync(tmp, path)
-  } catch (error) {
-    throw new AppError('IO', 'Could not write the backup file', {
-      reason: error instanceof Error ? error.message : String(error)
-    })
-  }
+  writePrivateExport(path, JSON.stringify(backup, null, 2))
 }
 
 /** Reads and validates a backup file; malformed JSON is an `INVALID_BACKUP` result, not a throw. */
 export const readBackupFile = (path: string, schemaVersion: number): BackupValidation => {
-  let text: string
+  let bytes: Buffer
   try {
-    text = readFileSync(path, 'utf8')
+    bytes = readImport(path)
   } catch (error) {
-    throw new AppError('IO', 'Could not read the backup file', {
-      reason: error instanceof Error ? error.message : String(error)
-    })
+    if (error instanceof AppError) throw error
+    throw new AppError('IO', 'Could not read the selected backup file.')
   }
   let raw: unknown
   try {
-    raw = JSON.parse(text)
+    // Never silently restore damaged text with Unicode replacement characters.
+    raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   } catch {
     return { ok: false, code: 'INVALID_BACKUP', message: 'The file is not valid JSON' }
   }
@@ -150,6 +142,20 @@ export const applyBackup = (
   mode: BackupImportMode
 ): DataCounts => {
   const imported = emptyCounts()
+  if (mode === 'replace') {
+    // A partial export can be merged, but treating absent tables as intentionally
+    // empty during Replace could silently destroy the records they should contain.
+    const missing = BACKUP_TABLES.some((table) => {
+      const introduced =
+        table === 'todos' ? 70 : table === 'money_entries' || table === 'focus_sessions' ? 72 : 1
+      return backup.schemaVersion >= introduced && !Array.isArray(backup.tables[table])
+    })
+    if (missing)
+      throw new AppError(
+        'INVALID_BACKUP',
+        'This backup is incomplete. Use Merge or choose a full backup.'
+      )
+  }
   try {
     transaction(db, () => {
       db.exec('PRAGMA defer_foreign_keys = ON')
@@ -161,7 +167,13 @@ export const applyBackup = (
         }
       }
       for (const table of BACKUP_TABLES) {
-        const count = insertRows(db, table, backup.tables[table] ?? [], mode)
+        const rows = backup.tables[table] ?? []
+        const count = insertRows(
+          db,
+          table,
+          table === 'settings' ? rows.filter((row) => row.key !== 'window') : rows,
+          mode
+        )
         const entity = (Object.keys(ENTITY_TABLES) as CountableEntityName[]).find(
           (name) => ENTITY_TABLES[name] === table
         )

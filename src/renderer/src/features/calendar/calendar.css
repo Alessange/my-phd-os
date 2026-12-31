@@ -587,16 +587,41 @@
     line-height: 16px;
   }
 }
+
+/* Never split a short meeting name into a stack of broken words in a crowded column.
+ * The full title, source and interval remain available on hover and keyboard focus. */
 @container (width < 88px) {
   .fc .fc-timegrid-event .cal-ev-time {
     display: none;
   }
+}
+@container (width < 68px) {
   .fc .fc-timegrid-event .cal-ev-title {
-    -webkit-line-clamp: 3;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+  }
+  .fc .fc-timegrid-event .cal-source {
+    display: none;
+  }
+  .fc .fc-timegrid-event .cal-glyph {
+    display: none;
   }
 }
-@container (width < 88px) and (height >= 76px) {
-  .fc .fc-timegrid-event[class*='calendar-tone-'] .cal-ev-title {
-    -webkit-line-clamp: 3;
-  }
+.fc .fc-timegrid-event .cal-ev {
+  height: 100%;
+}
+.fc .fc-event.fc-event-managed {
+  cursor: pointer;
+}
+.fc a[data-navlink]:hover {
+  text-decoration: none;
+}
+.fc .fc-col-header-cell:not(.fc-day-today) [data-navlink]:hover .cal-dn,
+.fc .fc-day:not(.fc-day-today) .fc-daygrid-day-number[data-navlink]:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.fc [data-navlink]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }

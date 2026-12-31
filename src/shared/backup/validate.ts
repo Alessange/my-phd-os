@@ -125,6 +125,13 @@ export const validateBackup = (raw: unknown, currentSchemaVersion: number): Back
     } else if (isBackupTableName(name)) tables[name] = rows as BackupRow[]
     else warnings.push(`Ignored unknown table "${name}" (${rows.length} rows)`)
   }
+  if (!Object.keys(tables).length) {
+    return {
+      ok: false,
+      code: 'INVALID_BACKUP',
+      message: 'This backup contains no recognized data tables.'
+    }
+  }
   if (schemaVersion < currentSchemaVersion) {
     warnings.push(
       `Backup from an older database version (${schemaVersion} < ${currentSchemaVersion}); fields added since then take their defaults`

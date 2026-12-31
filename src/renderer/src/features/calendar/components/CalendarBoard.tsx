@@ -19,6 +19,7 @@ import type { CalendarViewId } from '@shared/types/calendar'
 import type { ClockFormat, WeekStart } from '@shared/types/settings'
 import type { FcExtendedProps } from '../lib/fcEvents'
 import { makeListRowKeyboardActivatable } from '../lib/listRowKeyboard'
+import { EventPreview } from './EventPreview'
 import '../calendar.css'
 
 export interface SlotSelection {
@@ -46,6 +47,7 @@ export interface CalendarBoardProps {
   /** Where the time grid first scrolls to (`HH:00:00`); the page lowers it so the earliest event is never clipped. */
   scrollTime?: string
   onDatesSet: (range: { start: string; end: string }, current: string, title: string) => void
+  onOpenDay: (date: string) => void
   onSelectSlot: (slot: SlotSelection) => void
   onEventClick: (occurrenceKey: string) => void
   onEventChange: (change: EventChange, revert: () => void) => void
@@ -108,26 +110,16 @@ const renderEventContent = (arg: EventContentArg): React.ReactNode => {
       </div>
     )
   const time = arg.timeText && !arg.event.allDay ? arg.timeText : undefined
-  // Month rows and all-day marks ellipsise. The tooltip carries the full title and time.
-  const tooltip = [
-    props.conflict ? 'Conflict' : undefined,
-    props.invited ? 'Invitation' : undefined,
-    props.source,
-    time,
-    arg.event.title
-  ]
-    .filter(Boolean)
-    .join(' · ')
   if (arg.view.type.startsWith('dayGrid')) {
     return (
-      <div className="cal-ev" title={tooltip}>
+      <div className="cal-ev" data-occurrence={props.occurrenceKey}>
         {time && <span className="cal-ev-time">{time}</span>}
         {title}
       </div>
     )
   }
   return (
-    <div className="cal-ev" title={tooltip}>
+    <div className="cal-ev" data-occurrence={props.occurrenceKey}>
       {title}
       {props.source && <span className="cal-source">{props.source}</span>}
       {time && <div className="cal-ev-time">{time}</div>}
@@ -151,6 +143,7 @@ export function CalendarBoard({
   events,
   scrollTime = '08:00:00',
   onDatesSet,
+  onOpenDay,
   onSelectSlot,
   onEventClick,
   onEventChange
@@ -159,15 +152,11 @@ export function CalendarBoard({
 
   useEffect(() => {
     const api = ref.current?.getApi()
-    if (api && api.view.type !== view) api.changeView(view)
-  }, [view])
-
-  useEffect(() => {
-    const api = ref.current?.getApi()
     if (!api) return
-    // With a named zone the API's Date is the wall clock expressed as UTC: compare date keys.
-    if (api.getDate().toISOString().slice(0, 10) !== date) api.gotoDate(date)
-  }, [date])
+    // The Luxon plugin returns an instant. Read its date using the same zone as the board.
+    if (api.view.type !== view) api.changeView(view, date)
+    else if (api.formatIso(api.getDate(), true) !== date) api.gotoDate(date)
+  }, [view, date, timeZone])
 
   const timeFormat = clock === '24h' ? 'HH:mm' : 'h:mm a'
 
@@ -179,7 +168,7 @@ export function CalendarBoard({
   }
 
   return (
-    <div className="h-full min-h-[480px]" data-testid="calendar-board">
+    <EventPreview events={events}>
       <FullCalendar
         ref={ref}
         plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, luxon3Plugin]}
@@ -189,6 +178,10 @@ export function CalendarBoard({
         firstDay={weekStartsOn}
         headerToolbar={false}
         height="100%"
+        navLinks
+        navLinkDayClick={function (day) {
+          onOpenDay(this.formatIso(day, true))
+        }}
         nowIndicator
         selectable
         selectMirror
@@ -226,7 +219,7 @@ export function CalendarBoard({
         datesSet={(arg: DatesSetArg) =>
           onDatesSet(
             { start: arg.startStr, end: arg.endStr },
-            arg.view.calendar.getDate().toISOString().slice(0, 10),
+            arg.view.calendar.formatIso(arg.view.calendar.getDate(), true),
             arg.view.title
           )
         }
@@ -240,6 +233,6 @@ export function CalendarBoard({
         eventDrop={changed}
         eventResize={changed}
       />
-    </div>
+    </EventPreview>
   )
 }

@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { AppError } from '@shared/errors'
+import { addDays, isAllDayDate, parseInstant } from '@shared/dates'
 import {
   validateEventTimes,
   type CreateCalendarEventInput,
@@ -97,15 +98,42 @@ export const getEvent = (db: DatabaseSync, id: string): CalendarEvent => {
   return event
 }
 
+/** A partial final day counts for floating dates. Exact midnight remains exclusive. */
+const rangeBound = (bound: string, upper = false): { instant: string; date: string } => {
+  if (isAllDayDate(bound)) return { instant: bound + 'T00:00:00.000Z', date: bound }
+  const date = bound.slice(0, 10)
+  const value = parseInstant(bound)
+  return {
+    instant: value.toUTC().toISO() as string,
+    date: upper && value.toMillis() > value.startOf('day').toMillis() ? addDays(date, 1) : date
+  }
+}
+
 /**
- * A range bound as compared against stored rows: timed rows against the UTC-normalised instant,
- * all-day rows against the bound's own calendar date (`YYYY-MM-DD`, the first ten characters of
- * the value as the caller wrote it, i.e. in the caller's display offset).
+ * A modified instance can move outside the query. Its original slot must still be
+ * suppressed. Project only the omitted recurrence IDs onto the returned masters,
+ * keeping other dates, titles and locations out of range exports. No stored row changes.
  */
-const rangeBound = (bound: string): { instant: string; date: string } => ({
-  instant: toStoredInstant(bound),
-  date: bound.slice(0, 10)
-})
+function excludeOmittedInstances(db: DatabaseSync, events: CalendarEvent[]): void {
+  const masters = new Map(
+    events.filter((e) => e.recurrenceRule || e.rdates?.length).map((e) => [e.id, e])
+  )
+  if (!masters.size) return
+  const visible = new Set(events.filter((e) => e.recurrenceMasterId).map((e) => e.id))
+  const omitted = new Map<string, Set<string>>()
+  for (const row of prepared(
+    db,
+    `SELECT id, recurrence_master_id, recurrence_id FROM calendar_events
+      WHERE recurrence_master_id IN (SELECT value FROM json_each(?)) AND recurrence_id IS NOT NULL`
+  ).iterate(JSON.stringify([...masters.keys()]))) {
+    if (visible.has(str(row.id))) continue
+    const id = str(row.recurrence_master_id)
+    const dates = omitted.get(id) ?? new Set(masters.get(id)?.exdates)
+    dates.add(str(row.recurrence_id))
+    omitted.set(id, dates)
+  }
+  for (const [id, dates] of omitted) masters.get(id)!.exdates = [...dates]
+}
 
 /**
  * Events overlapping `[rangeStart, rangeEnd)`. Recurring masters that start before `rangeEnd` are
@@ -118,10 +146,16 @@ export const listEvents = (
 ): CalendarEvent[] => {
   const where: string[] = []
   const params: SQLInputValue[] = []
+  const explicitDates: string[] = []
+  const dateParams: SQLInputValue[] = []
   if (filter.rangeEnd) {
-    const end = rangeBound(filter.rangeEnd)
+    const end = rangeBound(filter.rangeEnd, true)
     where.push('(CASE WHEN e.all_day = 1 THEN e.start_at < ? ELSE e.start_at < ? END)')
     params.push(end.date, end.instant)
+    explicitDates.push(
+      'CASE WHEN e.all_day=1 THEN substr(d.value,1,10) < ? ELSE julianday(d.value) < julianday(?) END'
+    )
+    dateParams.push(end.date, end.instant)
   }
   if (filter.rangeStart) {
     const start = rangeBound(filter.rangeStart)
@@ -129,6 +163,20 @@ export const listEvents = (
       '((CASE WHEN e.all_day = 1 THEN e.end_at > ? ELSE e.end_at > ? END) OR e.recurrence_rule IS NOT NULL)'
     )
     params.push(start.date, start.instant)
+    // Compare integer milliseconds. Subtracting Julian dates directly can
+    // round an exactly adjacent interval into an overlap.
+    explicitDates.push(`round((julianday(d.value) - julianday(CASE WHEN e.all_day=1 THEN ? ELSE ? END)) * 86400000)
+      > round((julianday(e.start_at) - julianday(e.end_at)) * 86400000)`)
+    dateParams.push(start.date, start.instant)
+  }
+  if (explicitDates.length) {
+    // RDATE can be the only recurrence source, and can precede DTSTART.
+    const ordinary = where.join(' AND ')
+    where.length = 0
+    where.push(`((${ordinary}) OR (e.rdates_json IS NOT NULL AND EXISTS (
+      SELECT 1 FROM json_each(e.rdates_json) d WHERE ${explicitDates.join(' AND ')}
+    )))`)
+    params.push(...dateParams)
   }
   if (filter.sourceIds?.length) {
     where.push(`e.source_calendar_id IN (${filter.sourceIds.map(() => '?').join(', ')})`)
@@ -144,9 +192,18 @@ export const listEvents = (
     FROM calendar_events e LEFT JOIN calendar_sources s ON s.id = e.source_calendar_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY e.start_at, e.title`
-  return prepared(db, sql)
+  const events = prepared(db, sql)
     .all(...params)
     .map(rowToCalendarEvent)
+  if (
+    explicitDates.length ||
+    filter.categories?.length ||
+    filter.sourceIds?.length ||
+    !filter.includeHiddenSources
+  ) {
+    excludeOmittedInstances(db, events)
+  }
+  return events
 }
 
 export const createEvent = (db: DatabaseSync, input: ParsedCreate): CalendarEvent => {

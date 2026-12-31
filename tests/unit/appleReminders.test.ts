@@ -215,6 +215,47 @@ describe('Apple Reminders automation', () => {
     expect(rows.map((row) => row.name)).toEqual([input.title, input.title])
   })
 
+  it('recovers the unique live alert on cancellation when iCloud changed its ID', async () => {
+    const existingId = await saveAppleReminder(input)
+    rows[0].id = 'reassigned'
+    await completeAppleReminder({ existingId, marker: input.marker, listId: input.listId })
+    expect(rows[0].done).toBe(true)
+    expect(rows).toHaveLength(1)
+  })
+
+  it('rejects both operations if another active copy exists, even with a valid Apple ID', async () => {
+    const existingId = await saveAppleReminder(input)
+    rows.push({ ...rows[0], id: 'dupe', listId: 'local-list' })
+    await expect(
+      completeAppleReminder({ existingId, marker: input.marker, listId: input.listId })
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(saveAppleReminder({ ...input, existingId, title: 'New' })).rejects.toMatchObject({
+      code: 'CONFLICT'
+    })
+    expect(rows.every((row) => !row.done && row.name === input.title)).toBe(true)
+  })
+
+  it('does not report a turn-off when the destination list disappeared', async () => {
+    await expect(
+      completeAppleReminder({ existingId: 'stale', marker: input.marker, listId: 'removed' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('rejects changes when the native app failed to retain the exact alarm or completion', async () => {
+    const existingId = await saveAppleReminder(input)
+    const row = rows[0]
+    const oldAlarm = row.remindMeDate
+    Object.defineProperty(row, 'remindMeDate', { get: () => oldAlarm, set: () => undefined })
+    await expect(
+      saveAppleReminder({ ...input, existingId, at: '2027-11-07T09:30:59.000Z' })
+    ).rejects.toMatchObject({ code: 'IO' })
+    Object.defineProperty(row, 'done', { get: () => false, set: () => undefined })
+    await expect(
+      completeAppleReminder({ existingId, marker: input.marker, listId: input.listId })
+    ).rejects.toMatchObject({ code: 'IO' })
+    expect(rows).toHaveLength(1)
+  })
+
   it('completes a generated reminder, tolerates deletion, and recreates it if requested', async () => {
     const existingId = await saveAppleReminder(input)
     const ref = { existingId, listId: input.listId, marker: input.marker }

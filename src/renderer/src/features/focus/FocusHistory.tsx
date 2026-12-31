@@ -15,7 +15,7 @@ import {
 import { useFormat } from '@renderer/hooks/useFormat'
 import { useNow } from '@renderer/hooks/useNow'
 import { useSessions, useSessionAction } from './queries'
-import { duration, sessionsInPeriod } from './time'
+import { duration, focusedTime, sessionsInPeriod } from './time'
 
 export function FocusHistory({
   date,
@@ -30,7 +30,8 @@ export function FocusHistory({
   const action = useSessionAction()
   const [remove, setRemove] = useState<string>()
   const log = sessionsInPeriod(sessions.data ?? [], date, days, format.zone, now)
-  const total = log.reduce((sum, row) => sum + row.ms, 0)
+  const total = focusedTime(log)
+  const overlapping = total < log.reduce((sum, row) => sum + row.ms, 0)
   if (sessions.isError)
     return (
       <ErrorState
@@ -47,30 +48,38 @@ export function FocusHistory({
             {duration(total)} focused · {log.length} {log.length === 1 ? 'session' : 'sessions'}
             <ChevronDown className="size-3.5 group-open:rotate-180" aria-hidden="true" />
           </summary>
+          {overlapping && (
+            <p className="mt-2 text-meta text-ink-3">Overlapping time is counted once.</p>
+          )}
           <ul className="mt-3 divide-y divide-line">
-            {log.map(({ session, ms }) => (
-              <li key={session.id} className="flex items-baseline gap-4 py-2">
-                <span className="tabular shrink-0 text-meta text-ink-3">
-                  {days > 1 && format.formatWeekday(session.startedAt, 'short') + ' '}
-                  {format.formatTime(session.startedAt)}
-                </span>
-                <span className="min-w-0 flex-1 truncate" title={session.title}>
-                  {session.title}
-                </span>
-                <span className="tabular shrink-0">
-                  {session.endedAt ? duration(ms) : 'In progress'}
-                </span>
-                {session.endedAt && (
-                  <button
-                    type="button"
-                    className="link-quiet"
-                    onClick={() => setRemove(session.id)}
+            {log.map(({ session, ms, from, running }) => {
+              const start = new Date(from).toISOString()
+              return (
+                <li key={session.id} className="flex items-baseline gap-4 py-2">
+                  <time
+                    dateTime={start}
+                    title={'Started ' + format.formatDateTimeWithZone(session.startedAt)}
+                    className="tabular shrink-0 text-meta text-ink-3"
                   >
-                    Delete
-                  </button>
-                )}
-              </li>
-            ))}
+                    {days > 1 && format.formatWeekday(start, 'short') + ' '}
+                    {format.formatTime(start)}
+                  </time>
+                  <span className="min-w-0 flex-1 truncate" title={session.title}>
+                    {session.title}
+                  </span>
+                  <span className="tabular shrink-0">{running ? 'In progress' : duration(ms)}</span>
+                  {session.endedAt && (
+                    <button
+                      type="button"
+                      className="link-quiet"
+                      onClick={() => setRemove(session.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </details>
       ) : (

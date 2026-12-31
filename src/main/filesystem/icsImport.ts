@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   CALENDAR_EVENT_CATEGORIES,
@@ -10,6 +10,9 @@ import {
   type IcsImportResult
 } from '@shared/types/calendar'
 import { AppError } from '@shared/errors'
+import { expandOccurrences, type Occurrence } from '@shared/calendar/occurrences'
+import { isAllDayDate, startOfDayInZone, toZonedDateTime } from '@shared/dates'
+import { getSettings } from '../database/repositories/settings'
 import { detectDuplicates, type DuplicateMatch } from '@shared/ics/duplicates'
 import {
   parseIcsFiles,
@@ -242,19 +245,63 @@ export const commitImport = (
   })
 }
 
-/** Events for an export scope (spec §10.3), hidden sources included: export is explicit. */
+/**
+ * A range is a snapshot. Standalone instances must never share a master's UID, or
+ * recipients may overwrite one another's copies or attach them to the original series.
+ */
+function standalone({ event, key, startAt, endAt, recurring }: Occurrence): CalendarEvent {
+  // A TZID plus a wall time cannot identify the second occurrence of a
+  // repeated clock hour. Write UTC stamps for ambiguous snapshots only.
+  const ambiguous =
+    !event.allDay &&
+    [startAt, endAt].some(
+      (time) => toZonedDateTime(time, event.timezone).getPossibleOffsets().length > 1
+    )
+  const detached = recurring || event.recurrenceMasterId || event.recurrenceId
+  return {
+    ...event,
+    timezone: ambiguous ? 'UTC' : event.timezone,
+    id: detached ? createHash('sha256').update(key).digest('base64url') : event.id,
+    importedUid: detached ? undefined : event.importedUid,
+    startAt,
+    endAt,
+    recurrenceMasterId: undefined,
+    recurrenceId: undefined,
+    recurrenceRule: undefined,
+    exdates: undefined,
+    rdates: undefined
+  }
+}
+
+/** Only explicit full-calendar, source and event selections include hidden data. */
 export const collectExportEvents = (db: DatabaseSync, scope: IcsExportScope): CalendarEvent[] => {
   switch (scope.type) {
     case 'all':
       return events.listEvents(db, { includeHiddenSources: true })
     case 'source':
       return events.listEvents(db, { sourceIds: [scope.sourceId], includeHiddenSources: true })
-    case 'range':
-      return events.listEvents(db, {
-        rangeStart: scope.start,
-        rangeEnd: scope.end,
-        includeHiddenSources: true
-      })
+    case 'range': {
+      const zone = getSettings(db).timezone
+      // Keep the display offset on each bound. SQLite needs both that wall date
+      // for floating events and the exact instant for timed rows, even across DST.
+      const bound = (value: string): string =>
+        toZonedDateTime(
+          isAllDayDate(value) ? startOfDayInZone(value, zone) : value,
+          zone
+        ).toISO() as string
+      const start = bound(scope.start)
+      const end = bound(scope.end)
+      if (Date.parse(start) >= Date.parse(end)) {
+        throw new AppError('VALIDATION', 'Choose an export end after the start.')
+      }
+      // Keep cancelled overrides until expansion has suppressed their original slot.
+      const candidates = events
+        .listEvents(db, { rangeStart: start, rangeEnd: end })
+        .filter((event) => event.status !== 'cancelled' || event.recurrenceMasterId)
+      return expandOccurrences(candidates, { start, end }, zone, { strict: true })
+        .filter((item) => item.event.status !== 'cancelled')
+        .map(standalone)
+    }
     case 'events':
       return scope.ids.map((id) => events.getEvent(db, id))
   }

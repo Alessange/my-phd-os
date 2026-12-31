@@ -96,6 +96,25 @@ describe('Apple reminder actions', () => {
     expect(calls().filter((name) => name === 'reminders:save')).toHaveLength(1)
   })
 
+  it('never preselects a similarly named work account or a duplicate default', async () => {
+    windowApi.respond('reminders:lists', [{ ...list, account: 'iCloud work archive' }])
+    renderWithProviders(<ReminderButton {...task} />)
+    await open()
+    expect(await screen.findByRole('combobox')).toHaveTextContent('Choose an iCloud list')
+    expect(screen.getByRole('button', { name: 'Set reminder' })).toBeDisabled()
+    expect(calls()).not.toContain('reminders:save')
+  })
+
+  it('labels passed reminders honestly without automatically moving their time', async () => {
+    windowApi.respond('reminders:links', [{ ...saved, at: '2020-04-05T22:04:45.000Z' }])
+    renderWithProviders(<ReminderButton {...task} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Review reminder' }))
+    expect(await screen.findByText(/alert time has passed/)).toHaveTextContent('22:04:45 UTC')
+    expect(screen.getByRole('button', { name: 'Update reminder' })).toBeDisabled()
+    expect(calls()).not.toContain('reminders:cancel')
+    expect(calls()).not.toContain('reminders:save')
+  })
+
   it('shows a permission error and retries list access only on request', async () => {
     windowApi.respond('reminders:lists', () => {
       throw new AppError('PERMISSION', 'Allow access in System Settings.')
@@ -159,6 +178,7 @@ describe('Apple reminder actions', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Review Apple reminder/ }))
     expect(screen.queryByRole('button', { name: 'Update reminder' })).not.toBeInTheDocument()
     expect(calls()).not.toContain('reminders:cancel')
+    expect(screen.getByText(/leaves its Apple reminder active/)).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Turn off reminder' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(windowApi.invoke).toHaveBeenCalledWith('reminders:cancel', target)

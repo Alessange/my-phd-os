@@ -25,7 +25,9 @@ const event = {
 function response(data: unknown, error?: Error): ReturnType<typeof vi.fn> {
   const send = vi.fn()
   execFile.mockImplementationOnce((_helper, _args, _opts, done) => {
-    done(error, JSON.stringify(data))
+    const value =
+      _args[0] === '--events' && Array.isArray(data) ? { events: data, missing: 0 } : data
+    done(error, JSON.stringify(value))
     return { stdin: { on: vi.fn(), end: send } }
   })
   return send
@@ -76,10 +78,10 @@ describe('Apple Calendar bridge', () => {
     }
     const meeting = { ...event, location: 'Lab', url: 'https://example.org/join' }
     const send = response([allDay, meeting])
-    await expect(readEvents(['one', 'one'], '2027-02-10T17:00:00+08:00', end)).resolves.toEqual([
-      allDay,
-      meeting
-    ])
+    await expect(readEvents(['one', 'one'], '2027-02-10T17:00:00+08:00', end)).resolves.toEqual({
+      events: [allDay, meeting],
+      missing: 0
+    })
     expect(send).toHaveBeenCalledWith(JSON.stringify({ calendarIds: ['one'], start, end }))
     expect(execFile.mock.calls[0][1]).toEqual(['--events'])
   })
@@ -106,7 +108,10 @@ describe('Apple Calendar bridge', () => {
     const one = { ...event, free: true, meetingKey }
     const two = { ...event, calendarId: 'two', id: 'b'.repeat(64), free: false, meetingKey }
     response([one, two])
-    await expect(readEvents(['one', 'two'], start, end)).resolves.toEqual([one, two])
+    await expect(readEvents(['one', 'two'], start, end)).resolves.toEqual({
+      events: [one, two],
+      missing: 0
+    })
     response([{ ...event, meetingKey: 'private@example.invalid' }])
     await expect(readEvents(['one'], start, end)).rejects.toMatchObject({
       code: 'IO',
@@ -116,8 +121,22 @@ describe('Apple Calendar bridge', () => {
     await expect(readEvents(['one'], start, end)).rejects.toMatchObject({ code: 'IO' })
   })
 
+  it('uses only an explicit all request for newly connected calendars and reports partial account loss', async () => {
+    const incoming = { ...event, sourceLabel: 'Exchange · Research' }
+    const send = response([incoming])
+    await expect(readEvents('all', start, end)).resolves.toEqual({ events: [incoming], missing: 0 })
+    expect(send).toHaveBeenCalledWith(JSON.stringify({ all: true, calendarIds: [], start, end }))
+    response({ events: [incoming], missing: 1 })
+    await expect(readEvents(['one', 'two'], start, end)).resolves.toEqual({
+      events: [incoming],
+      missing: 1
+    })
+    response({ events: [incoming], missing: 1 })
+    await expect(readEvents('all', start, end)).rejects.toMatchObject({ code: 'IO' })
+  })
+
   it('never falls back to all calendars or a silently truncated date range', async () => {
-    await expect(readEvents([], start, end)).resolves.toEqual([])
+    await expect(readEvents([], start, end)).resolves.toEqual({ events: [], missing: 0 })
     await expect(readEvents(['one'], end, start)).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(readEvents(['one'], start, '2032-01-01T00:00:00Z')).rejects.toMatchObject({
       code: 'VALIDATION'
@@ -134,7 +153,9 @@ describe('Apple Calendar bridge', () => {
     'https://user:secret@example.org/'
   ])('omits unsafe links for %s', async (url) => {
     response([{ ...event, url }])
-    const [row] = await readEvents(['one'], start, end)
+    const {
+      events: [row]
+    } = await readEvents(['one'], start, end)
     expect(row.url).toBeUndefined()
   })
 

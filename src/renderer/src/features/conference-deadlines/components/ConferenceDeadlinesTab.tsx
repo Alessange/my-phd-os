@@ -13,7 +13,7 @@ import { LoadingState } from '@renderer/components/common/LoadingState'
 import { Button } from '@renderer/components/ui/button'
 import { Section } from '@renderer/components/ui/section'
 import { useFormat } from '@renderer/hooks/useFormat'
-import { useNow } from '@renderer/hooks/useNow'
+import { useConferenceTime, withCurrentStatus } from '../useConferenceTime'
 import {
   useAcknowledgeChanges,
   useConferenceChanges,
@@ -39,7 +39,6 @@ const NO_ITEMS: ConferenceDeadlineView[] = []
  */
 export function ConferenceDeadlinesTab(): React.JSX.Element {
   const format = useFormat()
-  const nowIso = useNow({ precision: 'minute' })
   const params = useNavigation((state) => state.params)
   const navigate = useNavigation((state) => state.navigate)
 
@@ -74,7 +73,12 @@ export function ConferenceDeadlinesTab(): React.JSX.Element {
       navigate('deadlines', { tab: 'conference' })
   }
 
-  const items = followed.data ?? NO_ITEMS
+  const records = followed.data ?? NO_ITEMS
+  const nowIso = useConferenceTime(records)
+  const items = useMemo(
+    () => records.map((item) => withCurrentStatus(item, nowIso)),
+    [records, nowIso]
+  )
   const sorted = useMemo(() => sortConferenceDeadlines(items, 'nearest'), [items])
   const passedCount = sorted.filter((i) => i.status === 'passed').length
   const visible = showPassed ? sorted : sorted.filter((i) => i.status !== 'passed')
@@ -85,7 +89,11 @@ export function ConferenceDeadlinesTab(): React.JSX.Element {
   // The sheet shows a followed conference from the list, or fetches one that is only deep-linked.
   const fromList = detailsId ? items.find((i) => i.id === detailsId) : undefined
   const fetched = useConferenceDeadline(fromList || !detailsId ? undefined : detailsId)
-  const detailsItem = fromList ?? (fetched.data?.id === detailsId ? fetched.data : undefined)
+  const detailsItem =
+    fromList ??
+    (fetched.data && fetched.data.id === detailsId
+      ? withCurrentStatus(fetched.data, nowIso)
+      : undefined)
 
   let body: React.ReactNode
   if (subscriptions.isPending || followed.isPending) {

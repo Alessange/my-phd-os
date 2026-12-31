@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { addDays, todayInZone } from '@shared/dates'
 import type { Todo } from '@shared/types/todo'
 import { useCommandListener } from '@renderer/app/commandBus'
@@ -66,6 +66,7 @@ export function TodoForm({
   const format = useFormat()
   const today = todayInZone(format.zone, useNow())
   const create = useCreateTodo()
+  const submitting = useRef(false)
   const update = useUpdateTodo()
   const remove = useDeleteTodo()
   const linked = useReminderLinks().data?.some(
@@ -108,7 +109,14 @@ export function TodoForm({
           className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
-            if (busy || !value) return
+            if (submitting.current || busy || !value) return
+            submitting.current = true
+            const callbacks = {
+              onSuccess: onSaved,
+              onError: () => {
+                submitting.current = false
+              }
+            }
             if (todo)
               update.mutate(
                 {
@@ -117,12 +125,12 @@ export function TodoForm({
                   dueDate: date || null,
                   linkedMilestoneId: goal || null
                 },
-                { onSuccess: onSaved }
+                callbacks
               )
             else
               create.mutate(
                 { title: value, dueDate: date || undefined, linkedMilestoneId: goal || undefined },
-                { onSuccess: onSaved }
+                callbacks
               )
           }}
         >

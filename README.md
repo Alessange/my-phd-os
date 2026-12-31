@@ -32,11 +32,12 @@ Windows and Linux builds are configured but have never been built or tested.
 
 ## Everyday shortcuts
 
-Press `⌘T` anywhere in the app, type a task and press Enter. In **To-dos › Day** the task goes
+Press `⌘T` on any page, type a task and press Enter. In **To-dos › Day** the task goes
 on the day you're viewing. Otherwise, leave it undated or choose a due date.
 
 Use `⌘6` for To-dos and `⌘7` for Money. The original `⌘1`–`⌘5` shortcuts still work.
 Press `⌘K` to find a command, to-do or deadline and `⌘N` to create an item on the current page.
+Finish or close an open editor first. Navigation shortcuts pause while you edit a draft.
 
 Start the timer on a task and stop it from any page. It keeps counting across restarts until
 you stop it, complete the task or delete it. Link a task to a Timeline milestone to see progress
@@ -59,6 +60,12 @@ Select a source above the grid to focus on it. **Conflicts** compares busy inter
 calendars even when a filter hides one. All-day entries, free events and cancelled meetings are
 excluded. Copies with a matching provider identifier and identical times share a single entry.
 Different providers can assign different identifiers to the same meeting.
+
+Hover over a crowded meeting or focus it with Tab to preview its details. Select a date in
+the week header or month grid to open that day. **Add event** uses the date you are viewing in Day.
+The editor checks busy time when you set the start and end. **Use next opening** fills in a later
+slot of the same duration that day. Review and save to commit. Repeating drafts check only the
+first date. The editor skips suggestions when a calendar could not be checked.
 
 Connected events are read live. They stay out of the local database, portable backups and exports.
 Events created in My PhD OS remain local. Disconnecting stops the live view and leaves the original
@@ -116,6 +123,11 @@ iCloud delivery for reminders you explicitly schedule.
 > Use **Settings › Data › Export backup**. Protect the exported JSON file. It contains private
 > data including task titles, focus history and money entries in plain text. Device-specific
 > Apple reminder links are excluded. Restoring a backup leaves existing Apple alerts in place.
+
+Calendar exports are also plain text and can include meeting notes and links. **Everything**
+includes hidden sources. **Date range** uses the display timezone and visible local sources.
+Repeating appointments are exported as individual occurrences overlapping the selected days,
+with each appointment’s original start and end.
 
 ## Development
 

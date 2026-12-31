@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
+import { alertTime } from '@renderer/features/reminders/schedule'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { usePlatform } from '@renderer/hooks/usePlatform'
 import { api } from '@renderer/lib/api'
@@ -49,8 +50,12 @@ export function NotificationSection(): React.JSX.Element | null {
     </p>
   ) : test.data ? (
     <p role="status">
-      Verified in Apple Reminders on this Mac for {format.formatDateTimeWithZone(test.data.at)}.
-      Check your iPhone. If no alert arrives, check iCloud sync, Reminders notifications and Focus.
+      Verified in Apple Reminders on this Mac for{' '}
+      <time className="tabular text-ink" dateTime={test.data.at}>
+        {alertTime(format, test.data.at, true)}
+      </time>
+      . Wait until then to check your iPhone. If no alert arrives, check iCloud sync, Reminders
+      notifications and Focus.
     </p>
   ) : null
 

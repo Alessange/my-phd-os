@@ -125,3 +125,27 @@ it('keeps tomorrow separate from the current session and opens the nearest deadl
     params: { tab: 'conference', id: 'conf' }
   })
 })
+
+it('checks the chosen day outside the Today window and opens it directly', async () => {
+  windowApi.respond('calendar:connection', { mode: 'all', ids: [] })
+  windowApi.respond('calendar:external', [])
+  const target = '2029-01-15'
+  renderWithProviders(<DailyBrief date={target} close={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: /No conflicts · Open calendar/ }))
+  expect(windowApi.invoke).toHaveBeenCalledWith('calendar:external', {
+    start: target + 'T00:00:00.000Z',
+    end: '2029-01-16T00:00:00.000Z'
+  })
+  expect(useNavigation.getState()).toMatchObject({
+    page: 'calendar',
+    params: { date: target, view: 'timeGridDay' }
+  })
+})
+
+it('does not claim the day is clear when a connected calendar is unavailable', async () => {
+  windowApi.respond('calendar:connection', { mode: 'all', ids: [] })
+  windowApi.respond('calendar:external', { events: [], missing: 1 })
+  renderWithProviders(<DailyBrief date={date} close={vi.fn()} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Calendar check incomplete')
+  expect(screen.queryByText(/No remaining conflicts/)).toBeNull()
+})

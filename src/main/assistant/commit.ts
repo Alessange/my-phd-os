@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { VoiceWrite } from '@shared/voice/types'
 import type { Todo } from '@shared/types/todo'
-import { instantToWallTime, resolveZone, wallTimeToInstant } from '@shared/dates'
+import { timingIssue } from '@shared/voice/time'
+import { resolveZone, wallTimeToInstant } from '@shared/dates'
 import { AppError } from '@shared/errors'
 import { transaction } from '../database/connection'
 import { createTodo } from '../database/repositories/todos'
@@ -16,12 +17,9 @@ export function commitVoice(
 ): { reminderTodo?: Todo } {
   const setting = getSettings(db).timezone
   const timezone = resolveZone(setting).ianaName ?? setting
-  const instant = (minute: string): string => {
-    const at = wallTimeToInstant(minute, timezone)
-    if (instantToWallTime(at, timezone).localIso.slice(0, 16) !== minute)
-      throw new AppError('VALIDATION', 'That local time does not exist.')
-    return at
-  }
+  const issue = timingIssue(actions, timezone)
+  if (issue) throw new AppError('VALIDATION', issue)
+  const instant = (minute: string): string => wallTimeToInstant(minute, timezone)
   return transaction(db, () => {
     let reminderTodo: Todo | undefined
     for (const action of actions) {

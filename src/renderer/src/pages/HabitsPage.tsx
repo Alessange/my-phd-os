@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { EMPTY_STATES } from '@shared/constants/emptyStates'
-import { addDays, todayInZone } from '@shared/dates'
+import { todayInZone } from '@shared/dates'
 import { isDueOn, toCompletedSet } from '@shared/habits/streaks'
-import type { Habit, HabitCompletion } from '@shared/types/habit'
+import type { Habit } from '@shared/types/habit'
 import { CREATE_LABELS, useNavigation } from '@renderer/app/navigation'
 import { useRegisterQuickCreate } from '@renderer/app/quickCreate'
 import { EmptyState } from '@renderer/components/common/EmptyState'
@@ -16,7 +16,7 @@ import { SectionHeading } from '@renderer/components/ui/section'
 import { useHabitCompletions, useHabits } from '@renderer/features/habits/api'
 import { HabitCard, HABIT_ROW_COLUMNS } from '@renderer/features/habits/components/HabitCard'
 import { HabitForm } from '@renderer/features/habits/components/HabitForm'
-import { HISTORY_DAYS } from '@renderer/features/habits/habitDisplay'
+import { groupCompletions, HISTORY_START } from '@renderer/features/habits/habitDisplay'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { useNow } from '@renderer/hooks/useNow'
 import { cn } from '@renderer/lib/utils'
@@ -31,10 +31,9 @@ export default function HabitsPage(): React.JSX.Element {
   const { zone } = useFormat()
   const nowIso = useNow({ precision: 'minute' })
   const todayKey = todayInZone(zone, nowIso)
-  const from = addDays(todayKey, -(HISTORY_DAYS - 1))
 
   const habits = useHabits({ includeArchived: true })
-  const completions = useHabitCompletions({ from, to: todayKey })
+  const completions = useHabitCompletions({ from: HISTORY_START, to: todayKey })
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Habit | undefined>()
   const [showArchived, setShowArchived] = useState(false)
@@ -80,15 +79,10 @@ export default function HabitsPage(): React.JSX.Element {
     setFormOpen(true)
   }, [])
 
-  const completionsByHabit = useMemo(() => {
-    const map = new Map<string, HabitCompletion[]>()
-    for (const c of completions.data ?? []) {
-      const list = map.get(c.habitId)
-      if (list) list.push(c)
-      else map.set(c.habitId, [c])
-    }
-    return map
-  }, [completions.data])
+  const completionsByHabit = useMemo(
+    () => groupCompletions(completions.data ?? []),
+    [completions.data]
+  )
 
   // Today's tally and the one habit still to do next (the only bold text on the page).
   const { dueCount, doneCount, nextId } = useMemo(() => {

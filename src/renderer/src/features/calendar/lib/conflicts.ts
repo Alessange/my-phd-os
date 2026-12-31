@@ -33,18 +33,26 @@ export function unifyOccurrences(items: readonly Occurrence[]): Occurrence[] {
   for (const indexes of groups.values()) {
     if (indexes.length < 2) continue
     const copies = indexes.map((i) => items[i].event)
-    if (!copies.some((event) => event.appleInvite)) continue
-    const labels = new Set(copies.map((event) => event.sourceLabel?.trim()).filter(Boolean))
-    const active = copies.filter((event) => event.status !== 'cancelled')
+    const live = copies.filter((event) => event.appleInvite)
+    if (!live.length) continue
+    // A local import is a historical snapshot. Prefer the current invitation's
+    // title, join link and availability even when the imported copy sorted first.
+    const active = live.filter((event) => event.status !== 'cancelled')
+    const current = active[0] ?? live[0]
+    const labels = new Set(
+      copies
+        .filter((event) => !active.length || event.status !== 'cancelled')
+        .map((event) => event.sourceLabel?.trim())
+        .filter(Boolean)
+    )
     const first = items[indexes[0]]
     result[indexes[0]] = {
       ...first,
       event: {
-        ...first.event,
+        ...current,
         sourceManaged: true,
         sourceLabel: labels.size ? [...labels].join(' + ') : undefined,
         appleInvite: active.some((event) => event.appleInvite === 'pending') ? 'pending' : 'synced',
-        status: active.length ? active[0].status : 'cancelled',
         free: active.every((event) => event.free === true)
       }
     }

@@ -248,6 +248,26 @@ describe('Apple Reminders integration', () => {
     expect(listAppleLists).not.toHaveBeenCalled()
   })
 
+  it.each([{ completed: true }, { title: 'A revision' }, { dueDate: '2027-02-01' }])(
+    'retains a cancellable link and warns if a local item changes during a write (%o)',
+    async (patch) => {
+      const target = todoTarget()
+      vi.mocked(saveAppleReminder).mockImplementationOnce(async () => {
+        updateTodo(db, { id: target.id, ...patch })
+        return 'saved-during-edit'
+      })
+      await expect(save(target)).rejects.toMatchObject({ code: 'CONFLICT' })
+      expect(links()).toEqual([{ ...target, listId, at: future, sourceDate: '2027-01-07' }])
+      expect(saveAppleReminder).toHaveBeenCalledOnce()
+      expect(completeAppleReminder).not.toHaveBeenCalled()
+      await cancel(target)
+      expect(completeAppleReminder).toHaveBeenCalledWith(
+        expect.objectContaining({ existingId: 'saved-during-edit' })
+      )
+      expect(links()).toEqual([])
+    }
+  )
+
   it('locks each target during writes and does not resurrect concurrent deletions', async () => {
     const target = todoTarget()
     let finish!: (id: string) => void

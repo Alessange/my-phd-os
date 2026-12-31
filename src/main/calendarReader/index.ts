@@ -31,12 +31,15 @@ const https = z
 
 const opaqueID = z.string().regex(/^[a-f0-9]{64}$/)
 
+const day = z.iso.date()
+const instant = z.iso.datetime({ precision: 3 })
 const event = z
   .strictObject({
     id: opaqueID,
     meetingKey: opaqueID.optional(),
     free: z.boolean().optional(),
     calendarId: idSchema,
+    sourceLabel: z.string().max(550).optional(),
     title: titleSchema,
     startAt: z.string(),
     endAt: z.string(),
@@ -46,9 +49,14 @@ const event = z
     pending: z.boolean()
   })
   .refine(({ allDay, startAt, endAt }) => {
-    const format = allDay ? z.iso.date() : z.iso.datetime({ precision: 3 })
+    const format = allDay ? day : instant
     return format.safeParse(startAt).success && format.safeParse(endAt).success && startAt < endAt
   })
+
+const eventWindow = z.strictObject({
+  events: z.array(event),
+  missing: z.number().int().nonnegative()
+})
 
 const invalid = (): AppError =>
   new AppError('IO', 'Could not read Apple Calendar. Open Calendar and try again.')
@@ -84,7 +92,8 @@ function decode<T>(text: string, schema: z.ZodType<T>): T {
 async function invoke<T>(
   mode: '--calendars' | '--events' | '--connect',
   schema: z.ZodType<T>,
-  input?: object
+  input?: object,
+  signal?: AbortSignal
 ): Promise<T> {
   if (process.platform !== 'darwin')
     throw new AppError('NOT_IMPLEMENTED', 'Apple Calendar requires macOS.')
@@ -97,6 +106,7 @@ async function invoke<T>(
       [mode],
       {
         encoding: 'utf8',
+        signal,
         timeout: mode === '--connect' ? 120_000 : 20_000,
         maxBuffer: 20 * 1024 * 1024
       },
@@ -123,12 +133,13 @@ export function readCalendars(requestPermission = false): Promise<z.infer<typeof
 }
 
 export async function readEvents(
-  calendarIds: string[],
+  calendarIds: string[] | 'all',
   start: string,
-  end: string
-): Promise<z.infer<typeof event>[]> {
-  if (!calendarIds.length) return []
-  const ids = new Set(calendarIds)
+  end: string,
+  signal?: AbortSignal
+): Promise<z.infer<typeof eventWindow>> {
+  if (!calendarIds.length) return { events: [], missing: 0 }
+  const ids = new Set(calendarIds === 'all' ? [] : calendarIds)
   const from = Date.parse(start)
   const to = Date.parse(end)
   // EventKit silently truncates predicates longer than four years. Reject such ranges here.
@@ -137,15 +148,26 @@ export async function readEvents(
     !isoInstantSchema.safeParse(end).success ||
     !(from < to) ||
     to - from > 1461 * 86_400_000 ||
-    !z.array(idSchema).safeParse(calendarIds).success
+    (calendarIds !== 'all' && !z.array(idSchema).safeParse(calendarIds).success)
   ) {
     throw new AppError('VALIDATION', 'Choose calendars and a date range of up to four years.')
   }
-  const rows = await invoke('--events', z.array(event), {
-    calendarIds: [...ids],
-    start: new Date(from).toISOString(),
-    end: new Date(to).toISOString()
-  })
-  if (rows.some((row) => !ids.has(row.calendarId))) throw invalid()
+  const rows = await invoke(
+    '--events',
+    eventWindow,
+    {
+      all: calendarIds === 'all' || undefined,
+      calendarIds: [...ids],
+      start: new Date(from).toISOString(),
+      end: new Date(to).toISOString()
+    },
+    signal
+  )
+  if (
+    calendarIds === 'all'
+      ? rows.missing !== 0
+      : rows.missing >= ids.size || rows.events.some((row) => !ids.has(row.calendarId))
+  )
+    throw invalid()
   return rows
 }

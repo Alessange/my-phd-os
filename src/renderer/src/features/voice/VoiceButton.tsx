@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Square, Settings2, AudioLines } from 'lucide-react'
 import { instantToWallTime, wallTimeToInstant } from '@shared/dates'
+import { timingIssue } from '@shared/voice/time'
 import { parseCommand } from '@shared/voice/parse'
 import { writesSchema, type VoiceAction } from '@shared/voice/types'
 import type { Todo } from '@shared/types/todo'
@@ -33,18 +34,29 @@ export function VoiceButton(): React.JSX.Element {
   const [options, setOptions] = useState(false)
   const [alert, setAlert] = useState<{ todo: Todo; at: string }>()
   const operation = useRef(0)
+  const pending = useRef<'capture' | 'cloud' | 'save' | null>(null)
   const format = useFormat()
   const locale = language()
-  const currency = locale === 'zh-CN' ? 'CNY' : 'USD'
+  // Changing the language for the next request must not reprice the current draft.
+  const [currency, setCurrency] = useState<'CNY' | 'USD'>(() =>
+    language() === 'zh-CN' ? 'CNY' : 'USD'
+  )
   const actions =
     reply ?? (transcript && time ? parseCommand(transcript, time, format.zone, currency) : null)
   const first = actions?.[0]
+  const timeError = actions && timingIssue(actions, format.zone)
   const saving = stage === 'saving'
   const recording = stage === 'starting' || stage === 'listening' || stage === 'stopping'
   const working = saving || stage === 'thinking'
-  const close = (): void => {
+  const cancelPending = (): void => {
     operation.current++
-    if (recording) void api('voice:cancel').catch(() => undefined)
+    if (pending.current === 'capture' || pending.current === 'cloud')
+      void api('voice:cancel').catch(() => undefined)
+    pending.current = null
+  }
+  useEffect(() => cancelPending, [])
+  const close = (): void => {
+    cancelPending()
     setStage('closed')
     setTranscript('')
     setError('')
@@ -52,29 +64,45 @@ export function VoiceButton(): React.JSX.Element {
     setOptions(false)
   }
   const start = async (): Promise<void> => {
-    if (working || options || alert || recording) return
+    if (pending.current || working || options || alert || recording) return
+    pending.current = 'capture'
     const id = ++operation.current
+    const spokenLanguage = language()
+    const defaultCurrency = spokenLanguage === 'zh-CN' ? 'CNY' : 'USD'
     setStage('starting')
-    setTranscript('')
-    setReply(undefined)
     setError('')
-    setTime(new Date().toISOString())
+    if (!transcript) {
+      setTime(new Date().toISOString())
+      setCurrency(defaultCurrency)
+    }
     try {
-      const result = await api('voice:listen', { locale: language() })
+      const result = await api('voice:listen', { locale: spokenLanguage })
       if (id === operation.current) {
         setTranscript(result)
+        setReply(undefined)
+        setCurrency(defaultCurrency)
         setTime(new Date().toISOString())
       }
     } catch (e) {
-      if (id === operation.current) setError((e as Error).message)
+      if (id === operation.current)
+        setError((e as Error).message + (transcript ? ' Your previous transcript was kept.' : ''))
     } finally {
-      if (id === operation.current) setStage('ready')
+      if (id === operation.current) {
+        pending.current = null
+        setStage('ready')
+      }
     }
   }
   const finish = (): void => {
     if (stage !== 'listening') return
     setStage('stopping')
-    void api('voice:stop').catch(() => close())
+    const id = operation.current
+    void api('voice:stop').catch(() => {
+      if (id !== operation.current || pending.current !== 'capture') return
+      cancelPending()
+      setStage('ready')
+      setError('Could not finish listening. Try again.')
+    })
   }
   useEffect(
     () =>
@@ -88,6 +116,8 @@ export function VoiceButton(): React.JSX.Element {
     else void start()
   })
   const ask = async (): Promise<void> => {
+    if (pending.current) return
+    pending.current = 'cloud'
     const id = ++operation.current
     setStage('thinking')
     setError('')
@@ -97,11 +127,14 @@ export function VoiceButton(): React.JSX.Element {
     } catch (e) {
       if (id === operation.current) setError((e as Error).message)
     } finally {
-      if (id === operation.current) setStage('ready')
+      if (id === operation.current) {
+        pending.current = null
+        setStage('ready')
+      }
     }
   }
   const apply = async (): Promise<void> => {
-    if (working || !first) return
+    if (pending.current || working || timeError || !first) return
     if (first.type === 'plan') {
       navigate('todos', { view: 'day', date: first.date })
       close()
@@ -114,6 +147,7 @@ export function VoiceButton(): React.JSX.Element {
     }
     const validated = writesSchema.safeParse(actions)
     if (!validated.success) return
+    pending.current = 'save'
     setStage('saving')
     setError('')
     try {
@@ -135,6 +169,7 @@ export function VoiceButton(): React.JSX.Element {
       }
       close()
     } catch (e) {
+      pending.current = null
       setError((e as Error).message)
       setStage('ready')
     }
@@ -170,7 +205,11 @@ export function VoiceButton(): React.JSX.Element {
             if (!open && !saving) close()
           }}
         >
-          <DialogContent size="lg" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogContent
+            data-voice-command="true"
+            size="lg"
+            onOpenAutoFocus={(e) => e.preventDefault()}
+          >
             <div className="flex items-center justify-between gap-3">
               <DialogTitle>Voice command</DialogTitle>
               <Button
@@ -180,8 +219,7 @@ export function VoiceButton(): React.JSX.Element {
                 disabled={working}
                 onClick={() => {
                   if (recording) {
-                    operation.current++
-                    void api('voice:cancel').catch(() => undefined)
+                    cancelPending()
                     setStage('ready')
                   }
                   setOptions(true)
@@ -224,6 +262,8 @@ export function VoiceButton(): React.JSX.Element {
                   aria-label="Transcript"
                   placeholder="Speak again or correct your transcript"
                   maxLength={1200}
+                  spellCheck={false}
+                  autoComplete="off"
                   value={transcript}
                   disabled={working}
                   onChange={(e) => {
@@ -232,16 +272,16 @@ export function VoiceButton(): React.JSX.Element {
                     setError('')
                   }}
                 />
-                {actions && time && (
+                {actions && time && !timeError && (
                   <Preview
                     actions={actions}
                     today={instantToWallTime(time, format.zone).date}
                     close={close}
                   />
                 )}
-                {error && (
+                {(error || timeError) && (
                   <p role="alert" className="text-sm text-signal">
-                    {error}
+                    {error || timeError}
                   </p>
                 )}
                 {transcript.trim() && (
@@ -271,7 +311,7 @@ export function VoiceButton(): React.JSX.Element {
                     Speak again
                   </Button>
                   {actions && (
-                    <Button disabled={working} onClick={() => void apply()}>
+                    <Button disabled={working || !!timeError} onClick={() => void apply()}>
                       {saving ? 'Saving…' : label}
                     </Button>
                   )}
@@ -313,7 +353,11 @@ function CloudButton({
   if (parsed && !status.data?.connected) return null
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-ink-3">
-      <span>{parsed ? 'On this Mac' : 'No local match. Try a shorter request.'}</span>
+      <span>
+        {status.data?.connected
+          ? 'Ask Qwen sends this transcript to Alibaba Cloud.'
+          : 'No local match. Try a shorter request.'}
+      </span>
       <Button
         variant="ghost"
         size="sm"

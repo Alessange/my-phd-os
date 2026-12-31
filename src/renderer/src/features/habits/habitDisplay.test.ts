@@ -37,7 +37,7 @@ describe('weekProgress', () => {
   const done = new Set(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26'])
 
   it('does not count days that have not happened yet', () => {
-    expect(weekProgress(habit({ type: 'daily' }), done, '2026-11-26', 1)).toEqual({
+    expect(weekProgress(habit({ type: 'daily' }), done, '2026-11-26', 1, '2026-01-01')).toEqual({
       done: 4,
       target: 4
     })
@@ -45,14 +45,37 @@ describe('weekProgress', () => {
 
   it('counts only scheduled days for specific days', () => {
     expect(
-      weekProgress(habit({ type: 'specific_days', days: [1, 3, 6] }), done, '2026-11-26', 1)
+      weekProgress(
+        habit({ type: 'specific_days', days: [1, 3, 6] }),
+        done,
+        '2026-11-26',
+        1,
+        '2026-01-01'
+      )
     ).toEqual({ done: 2, target: 2 })
   })
 
   it('keeps the target count for a weekly target', () => {
-    expect(weekProgress(habit({ type: 'weekly', targetCount: 3 }), done, '2026-11-26', 1)).toEqual({
-      done: 3,
+    expect(
+      weekProgress(habit({ type: 'weekly', targetCount: 3 }), done, '2026-11-26', 1, '2026-11-26')
+    ).toEqual({
+      done: 1,
       target: 3
+    })
+  })
+
+  it('only counts scheduled days since the habit started, including earlier backfills', () => {
+    const daily = habit({ type: 'daily' })
+    const thursday = '2026-11-26'
+    const checked = new Set([thursday])
+    expect(weekProgress(daily, checked, thursday, 1, thursday)).toEqual({ done: 1, target: 1 })
+    checked.add('2026-11-24')
+    expect(weekProgress(daily, checked, thursday, 0, '2026-11-24')).toEqual({ done: 2, target: 3 })
+    expect(
+      weekProgress(habit({ type: 'specific_days', days: [1, 3] }), new Set(), thursday, 1, thursday)
+    ).toEqual({
+      done: 0,
+      target: 0
     })
   })
 })

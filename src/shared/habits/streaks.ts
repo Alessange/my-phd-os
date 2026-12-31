@@ -1,4 +1,5 @@
 import { addDays, compareDateKeys, startOfWeek, weekdayOfDate } from '../dates/allDay'
+import { MS_PER_DAY } from '../dates/countdown'
 import type { Habit, HabitCompletion, HabitFrequency } from '../types/habit'
 
 /**
@@ -32,9 +33,6 @@ export interface CompletionWeek {
   days: CompletionCell[]
 }
 
-/** Upper bound on day/week walks so a bug can never hang the renderer. ~12 years. */
-const DAY_CAP = 365 * 12
-
 export const toCompletedSet = (completions: readonly HabitCompletion[]): Set<string> => {
   const set = new Set<string>()
   for (const c of completions) if (c.completed) set.add(c.date)
@@ -55,22 +53,6 @@ export const weeklyTarget = (frequency: HabitFrequency): number =>
       ? 7
       : frequency.days.length
 
-const countCompletedDueInRange = (
-  frequency: HabitFrequency,
-  set: Set<string>,
-  from: string,
-  to: string
-): number => {
-  let n = 0
-  let d = from
-  let guard = 0
-  while (compareDateKeys(d, to) <= 0 && guard++ < DAY_CAP) {
-    if (isDueOn(frequency, d) && set.has(d)) n++
-    d = addDays(d, 1)
-  }
-  return n
-}
-
 /** Completed scheduled days in the week starting `weekStartKey`, capped at the weekly target. */
 export const weeklyCompletion = (
   frequency: HabitFrequency,
@@ -78,54 +60,66 @@ export const weeklyCompletion = (
   weekStartKey: string
 ): { done: number; target: number } => {
   const target = weeklyTarget(frequency)
-  const weekEnd = addDays(weekStartKey, 6)
-  const done = Math.min(
-    countCompletedDueInRange(frequency, completedSet, weekStartKey, weekEnd),
-    target
-  )
+  let done = 0
+  for (let offset = 0; offset < 7 && done < target; offset++) {
+    const day = addDays(weekStartKey, offset)
+    if (completedSet.has(day) && isDueOn(frequency, day)) done++
+  }
   return { done, target }
 }
 
-const earliestDate = (set: Set<string>): string | undefined => {
-  let earliest: string | undefined
-  for (const d of set) if (earliest === undefined || d < earliest) earliest = d
-  return earliest
-}
+// Date keys already represent local calendar days. Interpret them at UTC midnight for
+// consecutive integer indices, so DST cannot shorten or lengthen a day.
+const dayIndex = (key: string): number => Date.parse(key) / MS_PER_DAY
 
-/** Current streak: consecutive completed due days ending today. If today is due but not yet done, today is pending and the streak continues from yesterday. */
-const dailyStreak = (frequency: HabitFrequency, set: Set<string>, todayKey: string): number => {
-  let streak = 0
-  let d = todayKey
-  if (isDueOn(frequency, d) && !set.has(d)) d = addDays(d, -1)
-  let guard = 0
-  while (guard++ < DAY_CAP) {
-    if (isDueOn(frequency, d)) {
-      if (set.has(d)) streak++
-      else break
-    }
-    d = addDays(d, -1)
-  }
-  return streak
-}
-
-/** Current streak for a weekly target: consecutive weeks meeting targetCount, ending this week (pending if not yet met). */
-const weeklyStreak = (
-  frequency: Extract<HabitFrequency, { type: 'weekly' }>,
-  set: Set<string>,
+/** Only visit recorded days, even for a habit with years between two completions. */
+const streaks = (
+  frequency: HabitFrequency,
+  completedSet: Set<string>,
   todayKey: string,
   weekStartsOn: 0 | 1
-): number => {
-  const target = frequency.targetCount
-  let streak = 0
-  let w = startOfWeek(todayKey, weekStartsOn)
-  if (weeklyCompletion(frequency, set, w).done < target) w = addDays(w, -7)
-  let guard = 0
-  while (guard++ < DAY_CAP) {
-    if (weeklyCompletion(frequency, set, w).done >= target) streak++
-    else break
-    w = addDays(w, -7)
+): Pick<HabitStats, 'current' | 'longest'> => {
+  const periods: number[] = []
+  let today = dayIndex(todayKey)
+  if (frequency.type === 'weekly') {
+    // This week is zero. Each earlier week is one smaller, regardless of week start.
+    const start = dayIndex(startOfWeek(todayKey, weekStartsOn))
+    const counts = new Map<number, number>()
+    for (const key of completedSet) {
+      if (key > todayKey) continue
+      const week = Math.floor((dayIndex(key) - start) / 7)
+      const count = (counts.get(week) ?? 0) + 1
+      counts.set(week, count)
+      if (count === frequency.targetCount) periods.push(week)
+    }
+    today = 0
+  } else {
+    for (const key of completedSet) {
+      if (key <= todayKey && isDueOn(frequency, key)) periods.push(dayIndex(key))
+    }
   }
-  return streak
+
+  const previous = (period: number): number => {
+    if (frequency.type !== 'specific_days') return period - 1
+    // Non-scheduled weekdays never break a streak.
+    for (let delta = 1; delta <= 7; delta++) {
+      const weekday = new Date((period - delta) * MS_PER_DAY).getUTCDay() || 7
+      if (frequency.days.includes(weekday)) return period - delta
+    }
+    return Number.NaN
+  }
+
+  let last: number | undefined
+  let run = 0
+  let longest = 0
+  for (const period of periods.sort((a, b) => a - b)) {
+    run = last === previous(period) ? run + 1 : 1
+    longest = Math.max(longest, run)
+    last = period
+  }
+  // An unfinished today (or this week) is still pending.
+  const current = last === today || last === previous(today) ? run : 0
+  return { current, longest }
 }
 
 export const calculateHabitStreak = (
@@ -133,67 +127,14 @@ export const calculateHabitStreak = (
   completedSet: Set<string>,
   todayKey: string,
   weekStartsOn: 0 | 1
-): number =>
-  frequency.type === 'weekly'
-    ? weeklyStreak(frequency, completedSet, todayKey, weekStartsOn)
-    : dailyStreak(frequency, completedSet, todayKey)
-
-/** Longest run of consecutive completed due days over the recorded range. */
-const longestDailyStreak = (
-  frequency: HabitFrequency,
-  set: Set<string>,
-  todayKey: string
-): number => {
-  const earliest = earliestDate(set)
-  if (earliest === undefined) return 0
-  let longest = 0
-  let run = 0
-  let d = earliest
-  let guard = 0
-  while (compareDateKeys(d, todayKey) <= 0 && guard++ < DAY_CAP) {
-    if (isDueOn(frequency, d)) {
-      if (set.has(d)) {
-        run++
-        if (run > longest) longest = run
-      } else run = 0
-    }
-    d = addDays(d, 1)
-  }
-  return longest
-}
-
-const longestWeeklyStreak = (
-  frequency: Extract<HabitFrequency, { type: 'weekly' }>,
-  set: Set<string>,
-  todayKey: string,
-  weekStartsOn: 0 | 1
-): number => {
-  const earliest = earliestDate(set)
-  if (earliest === undefined) return 0
-  let w = startOfWeek(earliest, weekStartsOn)
-  const thisWeek = startOfWeek(todayKey, weekStartsOn)
-  let longest = 0
-  let run = 0
-  let guard = 0
-  while (compareDateKeys(w, thisWeek) <= 0 && guard++ < DAY_CAP) {
-    if (weeklyCompletion(frequency, set, w).done >= weeklyTarget(frequency)) {
-      run++
-      if (run > longest) longest = run
-    } else run = 0
-    w = addDays(w, 7)
-  }
-  return longest
-}
+): number => streaks(frequency, completedSet, todayKey, weekStartsOn).current
 
 export const calculateLongestStreak = (
   frequency: HabitFrequency,
   completedSet: Set<string>,
   todayKey: string,
   weekStartsOn: 0 | 1
-): number =>
-  frequency.type === 'weekly'
-    ? longestWeeklyStreak(frequency, completedSet, todayKey, weekStartsOn)
-    : longestDailyStreak(frequency, completedSet, todayKey)
+): number => streaks(frequency, completedSet, todayKey, weekStartsOn).longest
 
 export const calculateHabitStats = (
   habit: Habit,
@@ -205,8 +146,7 @@ export const calculateHabitStats = (
   const weekStart = startOfWeek(todayKey, weekStartsOn)
   const { done, target } = weeklyCompletion(habit.frequency, set, weekStart)
   return {
-    current: calculateHabitStreak(habit.frequency, set, todayKey, weekStartsOn),
-    longest: calculateLongestStreak(habit.frequency, set, todayKey, weekStartsOn),
+    ...streaks(habit.frequency, set, todayKey, weekStartsOn),
     dueToday: isDueOn(habit.frequency, todayKey),
     completedToday: isDueOn(habit.frequency, todayKey) && set.has(todayKey),
     weekDone: done,

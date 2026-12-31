@@ -59,47 +59,40 @@ function perform(app, input) {
     const at = new Date(input.at)
     const test = app.Reminder({ name: input.title, body: input.marker, dueDate: at, remindMeDate: at })
     list.reminders.push(test)
-    // Read a fresh object from Reminders, not the local construction arguments.
-    try {
-      const id = insertedId(list, test, input.marker)
-      let saved
-      try {
-        const candidate = list.reminders.byId(id)
-        if (candidate.id() === id) saved = candidate
-      } catch (_) {}
-      if (!saved) {
-        const found = list.reminders.whose({ body: input.marker })()
-        if (found.length !== 1 || found[0].id() !== id) return 'unverified'
-        saved = found[0]
-      }
-      if (saved.body() !== input.marker || saved.completed()) return 'unverified'
-      return { id, due: saved.dueDate().toISOString(), at: saved.remindMeDate().toISOString() }
-    } catch (_) {
-      return 'unverified'
-    }
+    return readAlert(list, test, input)
   }
   const list = app.lists.byId(input.listId)
-  let item = input.existingId && app.reminders.byId(input.existingId)
-  if (item && !item.exists()) item = null
-  if (!item && input.action === 'complete') return true
   if (!list.exists()) return 'missingList'
 
-  // An earlier create may have succeeded even if the response never reached the app.
-  // A marker is unique to the task. Check across lists, even if the user chose
-  // a different list for the retry. An old, completed alert elsewhere is harmless.
-  if (!item) {
-    const found = app.reminders.whose({ body: input.marker })()
-    const active = found.filter(candidate => !candidate.completed())
-    const matches = active.length ? active : found.filter(candidate => candidate.container().id() === input.listId)
-    if (matches.length > 1) return 'conflict'
-    item = matches[0]
-  }
+  // An iCloud account change can invalidate an ID while leaving the alarm active.
+  // A surviving ID must still have the expected marker and list. Never assume
+  // that an absent ID means a cancellation succeeded.
+  let item = input.existingId && app.reminders.byId(input.existingId)
+  if (item && !item.exists()) item = null
   if (item && (item.body() !== input.marker || item.container().id() !== input.listId)) {
     return 'conflict'
   }
+  const found = app.reminders.whose({ body: input.marker })()
+  const active = found.filter(candidate => !candidate.completed())
+  if (active.length > 1 || (item && active.length && item.id() !== active[0].id())) {
+    return 'conflict'
+  }
+  if (!item && active.length) item = active[0]
+  if (item && item.container().id() !== input.listId) return 'conflict'
   if (input.action === 'complete') {
+    if (!item || item.completed()) return true
+    const id = item.id()
     item.completed = true
-    return true
+    const saved = readItem(list, id, input.marker)
+    return saved && saved.completed() ? true : 'unverified'
+  }
+
+  // Reuse completed items only on the selected list. Never move a reminder
+  // between accounts or create duplicates on retry after a lost response.
+  if (!item) {
+    const previous = found.filter(candidate => candidate.container().id() === input.listId)
+    if (previous.length > 1) return 'conflict'
+    item = previous[0]
   }
   const at = new Date(input.at)
   if (item) {
@@ -110,9 +103,40 @@ function perform(app, input) {
   } else {
     item = app.Reminder({ name: input.title, body: input.marker, dueDate: at, remindMeDate: at })
     list.reminders.push(item)
-    return insertedId(list, item, input.marker)
   }
-  return item.id()
+  const result = readAlert(list, item, input)
+  if (result === 'unverified') return result
+  const second = date => Math.floor(Date.parse(date) / 1000)
+  if (second(result.at) !== second(input.at) ||
+      Math.floor(second(result.due) / 60) !== Math.floor(second(input.at) / 60)) return 'unverified'
+  return result.id
+}
+
+// Read a fresh object from Reminders instead of the local construction arguments.
+function readItem(list, id, marker) {
+  if (!id) return null
+  let saved
+  try {
+    const candidate = list.reminders.byId(id)
+    if (candidate.id() === id) saved = candidate
+  } catch (_) {}
+  if (!saved) {
+    const found = list.reminders.whose({ body: marker })()
+    if (found.length !== 1 || found[0].id() !== id) return null
+    saved = found[0]
+  }
+  return saved.body() === marker ? saved : null
+}
+
+function readAlert(list, item, input) {
+  try {
+    const id = insertedId(list, item, input.marker)
+    const saved = readItem(list, id, input.marker)
+    if (!saved || saved.completed()) return 'unverified'
+    return { id, due: saved.dueDate().toISOString(), at: saved.remindMeDate().toISOString() }
+  } catch (_) {
+    return 'unverified'
+  }
 }
 
 // A created object specifier can be stale even when the insert succeeded. Resolve
@@ -170,6 +194,12 @@ async function invoke<T>(request: object, schema: z.ZodType<T>): Promise<T> {
     throw isAppError(error) ? error : ioError()
   }
 
+  if (value === 'unverified') {
+    throw new AppError(
+      'IO',
+      'The change could not be verified. Check Apple Reminders on this Mac before trying again.'
+    )
+  }
   if (value === 'missingList') {
     throw new AppError(
       'NOT_FOUND',
@@ -250,15 +280,11 @@ export async function testAppleReminder(listId: string, now: string): Promise<{ 
         marker: 'My PhD OS · ' + randomUUID(),
         at
       },
-      z.union([testResult, z.literal('unverified')])
+      testResult
     )
     // Reminders may store calendar dates at minute precision. Report the actual alarm time.
     const minute = (iso: string): number => Math.floor(Date.parse(iso) / 60_000)
-    if (
-      result === 'unverified' ||
-      minute(result.due) !== minute(at) ||
-      minute(result.at) !== minute(at)
-    ) {
+    if (minute(result.due) !== minute(at) || minute(result.at) !== minute(at)) {
       throw new AppError(
         'IO',
         'Could not verify the alert time. Check Apple Reminders before trying again.'

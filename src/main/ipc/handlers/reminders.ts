@@ -88,6 +88,20 @@ export const reminderHandlers = {
       })
       const link: ReminderLink = { kind, id, listId, at, sourceDate }
       saveReminderLink(ctx.db, link, ref.marker, appleId)
+      // A system permission prompt can outlive a local edit or a feed refresh.
+      // Retain the verified link for explicit cancellation, never silently re-send.
+      let current
+      try {
+        current = activeSource(ctx.db, input, at)
+      } catch {
+        current = undefined
+      }
+      if (!current || current.title !== title || current.sourceDate !== sourceDate) {
+        throw new AppError(
+          'CONFLICT',
+          'The reminder was saved, but the item changed. Review the alert in Apple Reminders.'
+        )
+      }
       return link
     }),
   'reminders:cancel': (target, ctx) =>

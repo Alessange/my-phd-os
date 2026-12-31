@@ -81,16 +81,16 @@ export function HabitCard({
     () => buildCompletionGrid(completedSet, todayKey, HEATMAP_WEEKS, settings.weekStartsOn),
     [completedSet, todayKey, settings.weekStartsOn]
   )
-  const week = useMemo(
-    () => weekProgress(habit, completedSet, todayKey, settings.weekStartsOn),
-    [habit, completedSet, todayKey, settings.weekStartsOn]
-  )
   // Days before the habit existed (or its first recorded completion) were never scheduled.
   const sinceKey = useMemo(() => {
     let since = todayInZone(zone, habit.createdAt)
     for (const key of completedSet) if (key < since) since = key
     return since
   }, [zone, habit.createdAt, completedSet])
+  const week = useMemo(
+    () => weekProgress(habit, completedSet, todayKey, settings.weekStartsOn, sinceKey),
+    [habit, completedSet, todayKey, settings.weekStartsOn, sinceKey]
+  )
   const doneInGrid = grid.reduce((n, w) => n + w.days.filter((d) => d.completed).length, 0)
 
   const toggleToday = (): void => {

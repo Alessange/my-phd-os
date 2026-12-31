@@ -59,3 +59,14 @@ describe('recurrence drafts', () => {
     expect(describeRecurrence(undefined)).toBeUndefined()
   })
 })
+
+it.each([
+  ['Asia/Shanghai', '20270101T155959Z'],
+  ['America/Vancouver', '20270102T075959Z'],
+  [null, '20270101']
+])('preserves the last local date of a series in %s', (zone, stamp) => {
+  const draft = { preset: 'daily', custom: '', end: { kind: 'until', date: '2027-01-01' } } as const
+  const rule = buildRecurrenceRule(draft, '2026-12-01', zone)
+  expect(rule).toBe('FREQ=DAILY;UNTIL=' + stamp)
+  expect(recurrenceDraftFromRule(rule, '2026-12-01', zone)).toEqual(draft)
+})

@@ -84,6 +84,8 @@ function MoneyView({
   const remove = useDeleteEntry()
   const range = periodRange(anchor ?? today, period, format.settings.weekStartsOn)
   const { start, end } = range
+  // Keep backdated entries in the period the user is reviewing.
+  const entryDate = start <= today && today <= end ? today : (anchor ?? start)
   const { income, expenses, net, days } = useMemo(
     () => ledger(entries, currency, { start, end }),
     [entries, currency, start, end]
@@ -206,13 +208,7 @@ function MoneyView({
           </ul>
         </section>
       ))}
-      {creating && (
-        <EntryForm
-          today={period === 'day' ? (anchor ?? today) : today}
-          initialCurrency={currency}
-          close={close}
-        />
-      )}
+      {creating && <EntryForm today={entryDate} initialCurrency={currency} close={close} />}
       {removing && (
         <AlertDialog
           open

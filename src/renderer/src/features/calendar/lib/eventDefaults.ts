@@ -1,5 +1,5 @@
 import { addDays } from '@shared/dates/allDay'
-import { instantToWallTime } from '@shared/dates/instant'
+import { instantToWallTime, wallTimeToInstant } from '@shared/dates/instant'
 
 export interface DefaultEventTimes {
   startDate: string
@@ -20,12 +20,19 @@ export const defaultEventTimes = (nowIso: string, zone: string): DefaultEventTim
   const wall = instantToWallTime(nowIso, zone)
   const pad = (n: number): string => String(n).padStart(2, '0')
   const startHour = (Number(wall.time.slice(0, 2)) + 1) % 24
-  const endHour = (startHour + 1) % 24
-  const startDate = startHour === 0 ? addDays(wall.date, 1) : wall.date
-  return {
-    startDate,
-    startTime: `${pad(startHour)}:00`,
-    endDate: endHour === 0 ? addDays(startDate, 1) : startDate,
-    endTime: `${pad(endHour)}:00`
+  const firstDay = startHour === 0 ? addDays(wall.date, 1) : wall.date
+  // Cross a skipped spring hour using real instants. If the next hour repeats,
+  // advance past it so the minute-only editor can represent both endpoints.
+  const first = wallTimeToInstant(firstDay + 'T' + pad(startHour) + ':00', zone)
+  let ms = Date.parse(first)
+  for (let i = 0; i < 4; i++, ms += 3600000) {
+    const start = instantToWallTime(new Date(ms).toISOString(), zone)
+    const end = instantToWallTime(new Date(ms + 3600000).toISOString(), zone)
+    if (
+      Date.parse(wallTimeToInstant(start.localIso, zone)) === ms &&
+      Date.parse(wallTimeToInstant(end.localIso, zone)) === ms + 3600000
+    )
+      return { startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time }
   }
+  return { startDate: firstDay, startTime: '09:00', endDate: firstDay, endTime: '10:00' }
 }

@@ -44,6 +44,7 @@ private func link(_ value: URL?) -> String? {
 }
 
 private struct Query: Decodable {
+    let all: Bool?
     let calendarIds: [String]
     let start: String
     let end: String
@@ -52,6 +53,7 @@ private struct Query: Decodable {
 private struct Row: Encodable {
     let id: String
     let calendarId: String
+    var sourceLabel: String?
     let title: String
     let startAt: String
     let endAt: String
@@ -61,6 +63,11 @@ private struct Row: Encodable {
     let pending: Bool
     let free: Bool
     let meetingKey: String?
+}
+
+private struct EventWindow: Encodable {
+    let events: [Row]
+    let missing: Int
 }
 
 private struct Formats {
@@ -140,16 +147,16 @@ private struct CalendarReader {
         let mode = args[1]
         if mode == "--probe" { reply(["status": authorization()]) }
         let formats = Formats()
-        var range: (Set<String>, Date, Date)?
+        var range: (Bool, Set<String>, Date, Date)?
         if mode == "--events" {
             let data = FileHandle.standardInput.readDataToEndOfFile()
             guard let query = try? JSONDecoder().decode(Query.self, from: data),
-                  !query.calendarIds.isEmpty, !query.calendarIds.contains(""),
+                  (query.all == true) == query.calendarIds.isEmpty, !query.calendarIds.contains(""),
                   let start = formats.instant.date(from: query.start),
                   let end = formats.instant.date(from: query.end),
                   start < end, end.timeIntervalSince(start) <= 1461 * 86400
             else { fail("invalid") }
-            range = (Set(query.calendarIds), start, end)
+            range = (query.all == true, Set(query.calendarIds), start, end)
         }
 
         // A background refresh never requests permission, even after a privacy reset.
@@ -166,7 +173,7 @@ private struct CalendarReader {
         }
         guard authorization() == "granted" else { fail("permission") }
         let calendars = store.calendars(for: .event)
-        guard let (selected, start, end) = range else {
+        guard let (all, selected, start, end) = range else {
             reply(calendars.map { calendar in
                 var item = ["id": calendar.calendarIdentifier,
                             "title": clean(calendar.title, limit: 500) ?? "Untitled calendar",
@@ -178,17 +185,25 @@ private struct CalendarReader {
                 return item
             })
         }
-        let sources = calendars.filter { selected.contains($0.calendarIdentifier) }
-        // Passing nil to EventKit would select every calendar.
+        // Resolve the selection, labels and events in one store snapshot. Only the
+        // explicit "all" choice expands to calendars connected since the last read.
+        let sources = calendars.filter { all || selected.contains($0.calendarIdentifier) }
         guard !sources.isEmpty else { fail("missing") }
+        var labels = [String: String]()
+        for source in sources {
+            let title = clean(source.title, limit: 500) ?? "Untitled calendar"
+            labels[source.calendarIdentifier] = account(source.source) + " · " + title
+        }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: sources)
         var seen = Set<String>()
         var events = [Row]()
         for event in store.events(matching: predicate) {
-            guard let item = row(event, formats: formats), selected.contains(item.calendarId),
+            guard var item = row(event, formats: formats), let label = labels[item.calendarId],
                   seen.insert(item.id).inserted else { continue }
+            item.sourceLabel = label
             events.append(item)
         }
-        reply(events)
+        guard authorization() == "granted" else { fail("permission") }
+        reply(EventWindow(events: events, missing: all ? 0 : selected.subtracting(labels.keys).count))
     }
 }

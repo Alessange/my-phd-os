@@ -94,3 +94,30 @@ it('shows an incomplete check and any known overlaps when a connected source fai
   expect(await screen.findByText(/Some calendars could not/)).toBeVisible()
   await waitFor(() => expect(screen.getByText(/Overlaps Lab meeting/)).toBeVisible())
 })
+
+it('shows conflicts between two proposals in the same unsaved batch, excluding adjacent slots', async () => {
+  const actions = [
+    ['Draft', '09:00', '09:30'],
+    ['Review', '09:30', '10:00'],
+    ['Pilot', '09:40', '10:00']
+  ].map(([title, start, end]) => ({
+    type: 'event' as const,
+    title,
+    start: date + 'T' + start,
+    end: date + 'T' + end
+  }))
+  renderWithProviders(<Preview actions={actions} today={date} close={vi.fn()} />)
+  await waitFor(() => expect(screen.queryByText(/Checking for conflicts/)).toBeNull())
+  expect(screen.getByRole('alert')).toHaveTextContent('Overlaps Review in this command.')
+})
+
+it('reports partial calendar coverage alongside a known conflict', async () => {
+  windowApi.respond('calendar:connection', { mode: 'selected', ids: ['work', 'home'] })
+  windowApi.respond('calendar:external', {
+    events: [{ ...meeting, appleInvite: 'pending', sourceLabel: 'Work' }],
+    missing: 1
+  })
+  preview()
+  expect(await screen.findByText(/Some calendars could not be checked/)).toBeVisible()
+  expect(screen.getByText(/Overlaps Lab meeting/)).toBeVisible()
+})

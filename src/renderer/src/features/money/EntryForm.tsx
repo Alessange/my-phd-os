@@ -68,6 +68,7 @@ export function EntryForm({
   const cents = parseCents(value)
   const invalid = Boolean(value) && !cents
   const create = useCreateEntry()
+  const submitting = useRef(false)
   const ready = !create.isPending && isAllDayDate(date) && !!cents
 
   return (
@@ -89,10 +90,17 @@ export function EntryForm({
           className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!ready || !cents) return
+            // Rapid Enter presses can precede the React Query pending render.
+            if (submitting.current || !ready || !cents) return
+            submitting.current = true
             create.mutate(
               { kind, currency, date, amountCents: cents, note: note.trim() },
-              { onSuccess: (entry) => close(entry) }
+              {
+                onSuccess: (entry) => close(entry),
+                onError: () => {
+                  submitting.current = false
+                }
+              }
             )
           }}
         >

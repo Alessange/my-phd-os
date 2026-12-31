@@ -28,7 +28,7 @@ import { queryKeys } from '@renderer/lib/queryKeys'
 import { describeError, toastSuccess } from '@renderer/lib/toast'
 import { cn } from '@renderer/lib/utils'
 import { useReminderLinks } from './queries'
-import { localMinute, readSchedule, suggestions } from './schedule'
+import { alertTime, localMinute, readSchedule, suggestions } from './schedule'
 
 interface Source {
   target: ReminderTarget
@@ -52,14 +52,16 @@ export function ReminderButton({
   const links = useReminderLinks()
   const format = useFormat()
   const link = findLink(links.data, source.target)
+  const now = useNow({ precision: 'minute' })
   if (!isMac || (!link && source.inactive)) return null
-  const changed = link && link.sourceDate !== source.sourceDate
+  const elapsed = link && Date.parse(link.at) <= Date.parse(now)
+  const review = link && (source.inactive || elapsed || link.sourceDate !== source.sourceDate)
   const label = link
-    ? changed
+    ? review
       ? 'Review reminder'
-      : format.formatDateTimeWithZone(link.at)
+      : alertTime(format, link.at)
     : 'Set Apple reminder'
-  const Icon = link ? BellRing : Bell
+  const Icon = link && !elapsed ? BellRing : Bell
   return (
     <>
       <button
@@ -151,20 +153,29 @@ function ScheduleForm({
     enabled: canSchedule
   })
   const available = lists.data ?? []
-  const preferred = available.find((item) => item.isDefault && /icloud/i.test(item.account))
+  const defaults = available.filter(
+    (item) => item.isDefault && item.account.trim().toLowerCase() === 'icloud'
+  )
+  const preferred = defaults.length === 1 ? defaults[0] : undefined
   const listId = link?.listId ?? (choice || preferred?.id || '')
-  const validList = available.some((item) => item.id === listId)
+  const validList = !lists.isError && available.some((item) => item.id === listId)
+  const elapsed = link && Date.parse(link.at) <= Date.parse(now)
   const schedule = readSchedule(local, selected, format.zone, now, deadline)
   const save = useMutation({
     mutationFn: async (at: string | null) => {
       if (at) await api('reminders:save', { ...target, at, listId })
       else await api('reminders:cancel', target)
     },
-    onSuccess: (_, at) => {
+    retry: false,
+    onSettled: () => {
+      // A successful Apple write can outlive a local edit. Reload the verified
+      // link even when the handler asks the user to review a concurrent change.
       void client.invalidateQueries({ queryKey: queryKeys.reminders.links() })
+    },
+    onSuccess: (_, at) => {
       toastSuccess(
         at ? 'Saved to Apple Reminders on this Mac' : 'Apple reminder turned off',
-        at ? format.formatDateTimeWithZone(at) : undefined
+        at ? alertTime(format, at) : undefined
       )
       close()
     }
@@ -186,9 +197,14 @@ function ScheduleForm({
         </DialogHeader>
         {link && (
           <p className="text-sm text-ink-2">
-            Last set for {format.formatDateTimeWithZone(link.at)}.
-            {link.sourceDate !== sourceDate &&
-              ' The due date has changed. Review the time before updating.'}{' '}
+            Last set for {alertTime(format, link.at)}.
+            {elapsed
+              ? ' This alert time has passed.'
+              : !canSchedule
+                ? ' Closing this item here leaves its Apple reminder active.'
+                : link.sourceDate !== sourceDate
+                  ? ' The due date has changed. Review the time before updating.'
+                  : ''}{' '}
             Turning it off marks the Apple reminder complete.
           </p>
         )}
@@ -231,8 +247,8 @@ function ScheduleForm({
                 </p>
               ) : (
                 <p className="text-meta text-ink-3">
-                  {format.formatDateTimeWithZone(schedule.at)}
-                  {deadline && ` · Due ${format.formatDateTimeWithZone(deadline)}`}
+                  {alertTime(format, schedule.at)}
+                  {deadline && ` · Due ${alertTime(format, deadline)}`}
                 </p>
               )}
             </div>
@@ -272,9 +288,8 @@ function ScheduleForm({
                 </Select>
               )}
               <p className="mt-1 text-meta text-ink-3">
-                For iPhone alerts, choose an iCloud list and enable Reminders notifications on your
-                phone. The list receives the title, time and a link ID. Later edits, completion or
-                deletion here won’t change the reminder.
+                Choose an iCloud list for iPhone alerts. Anyone sharing this list can see the title,
+                time and link ID. Later edits, completion or deletion here won’t change this alert.
               </p>
             </div>
           </>

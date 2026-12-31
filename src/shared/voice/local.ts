@@ -68,7 +68,13 @@ const income =
   /(?:收入|入账|赚了?|到账|收到|工资|奖金)$|^(?:收入|(?:I\s+)?(?:income|earned|received)(?: of)?$)/i
 
 function money(text: string, date: string, fallback: string): VoiceAction | null {
-  const body = text.replace(/^我/, '').replace(/买了一(?:个|杯|份|张)/g, '买了')
+  // A planned or capped spend is not a transaction.
+  if (/打算|想花|要花|准备花|计划|最多|至少|将要|可能|也许|应该|大概|估计|可不可以/.test(text))
+    return null
+  const body = text
+    .replace(/^我/, '')
+    .replace(/买了一(?:个|杯|份|张)/g, '买了')
+    .replace(/(早饭|午饭|晚饭|早餐|午餐|晚餐)吃了/, '$1花了')
   const match = price.exec(body)
   if (!match) return null
   const [, prefix, amount, fraction, suffix] = match
@@ -191,6 +197,8 @@ export function parseLocal(text: string, today: string, currency: string): Voice
     const date = when ? addDays(today, offsets[when]) : undefined
     if (date && !isAllDayDate(date)) return null
     body = body.replace(relative, '').trim().replace(record, '')
+    if (/然后|再帮我|还要|以及|并且|同时|\b(?:and then|and also|then add)\b/i.test(body))
+      return null
     if (!body || /今天|昨天|前天|明天|后天|\b(?:yesterday|today|tomorrow)\b/i.test(body))
       return null
     if (
@@ -205,7 +213,13 @@ export function parseLocal(text: string, today: string, currency: string): Voice
         .replace(task, '')
         .replace(/^(?:我要|要|需要|记得)/, '')
         .trim()
-      if (!title || title.length > 500 || /点|上午|下午|晚上|早上|\d\s*(?:am|pm)\b/i.test(title))
+      if (
+        !title ||
+        title.length > 500 ||
+        /点|上午|下午|晚上|早上|分钟后|小时后|\bin \d+ (?:minutes?|hours?|days?)\b|\d\s*(?:am|pm)\b/i.test(
+          title
+        )
+      )
         return null
       actions.push(date ? { type: 'todo', title, dueDate: date } : { type: 'todo', title })
       continue

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@shared/errors'
 import type { AppleList } from '@shared/ipc/channels/reminders'
+import { DEFAULT_SETTINGS, DEFAULT_UI_STATE } from '@shared/types/settings'
 import { usePlatform } from '@renderer/hooks/usePlatform'
 import { renderWithProviders } from '@renderer/test/renderWithProviders'
 import { windowApi } from '../../../../../../tests/setup/renderer'
@@ -44,6 +45,18 @@ describe('iPhone notifications', () => {
     expect(screen.queryByRole('button', { name: 'Send test' })).not.toBeInTheDocument()
     expect(windowApi.invoke).toHaveBeenCalledWith('reminders:test', { listId: cloud.id })
     expect(calls()).toEqual(['reminders:lists', 'reminders:test'])
+  })
+
+  it('shows the verified instant including exact seconds and zone on a twelve-hour clock', async () => {
+    windowApi.respond('settings:get', {
+      settings: { ...DEFAULT_SETTINGS, timezone: 'UTC', clock: '12h', dateFormat: 'iso' },
+      ui: DEFAULT_UI_STATE
+    })
+    windowApi.respond('reminders:test', { at: '2027-05-05T20:03:59.000Z' })
+    renderWithProviders(<NotificationSection />)
+    await check()
+    await userEvent.click(await screen.findByRole('button', { name: 'Send test' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('2027-05-05 · 8:03:59 PM UTC')
   })
 
   it('does not guess between several iCloud lists with no default', async () => {

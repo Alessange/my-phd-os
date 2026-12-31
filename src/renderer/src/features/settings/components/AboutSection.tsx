@@ -87,17 +87,17 @@ export function AboutSection(): React.JSX.Element {
 
       <Block title="Where your data lives">
         <p>
-          Your records live in a SQLite database on this computer. Export a backup from Settings ›
-          Data. If you choose Apple Reminders, the title, time and a link identifier are sent to the
-          selected list. That account may sync them to your other devices.
+          Your records live in a SQLite database on this computer. Connected calendars are read-only
+          and stay out of local exports. When you enable an Apple reminder, its title, time and link
+          identifier go to the list you choose. That account may sync it to other devices.
         </p>
       </Block>
 
       <Block title="Offline behaviour">
         <p>
-          The app works fully offline. The only network requests it makes fetch the conference feeds
-          you subscribe to, from the main process, with no personal data. When a refresh fails, the
-          last good snapshot stays available and is marked as cached.
+          Your local records and cached conference deadlines work offline. Refreshing feeds and
+          syncing Apple accounts require a connection. Voice recognition runs on this Mac. Only when
+          you choose Ask Qwen does the app send your text, local time and currency to Alibaba Cloud.
         </p>
       </Block>
 

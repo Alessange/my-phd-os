@@ -1,8 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Habit } from '@shared/types/habit'
+import { addDays } from '@shared/dates'
+import type { Habit, HabitCompletion } from '@shared/types/habit'
 import { useNavigation } from '@renderer/app/navigation'
+import { useGlobalShortcuts } from '@renderer/app/shortcuts'
+import { getPlatform } from '@renderer/hooks/usePlatform'
 import { renderWithProviders } from '@renderer/test/renderWithProviders'
 import { windowApi } from '../../../../tests/setup/renderer'
 import HabitsPage from './HabitsPage'
@@ -72,6 +75,32 @@ describe('HabitsPage', () => {
     expect(screen.getAllByText('0').length).toBeGreaterThan(0)
   })
 
+  it('shows a long current streak and older archived best from the requested range', async () => {
+    windowApi.respond('habits:list', [
+      HABITS[0],
+      { ...HABITS[1], frequency: { type: 'daily' }, archivedAt: '2024-01-01T00:00:00.000Z' }
+    ])
+    windowApi.respond('habits:listCompletions', (payload) => {
+      const { from, to } = payload as { from: string; to: string }
+      const completion = (habitId: string, days: number): HabitCompletion => ({
+        id: habitId + days,
+        date: addDays(to, -days),
+        habitId,
+        completed: true
+      })
+      return [
+        ...Array.from({ length: 401 }, (_, index) => completion('h1', index)),
+        completion('h2', 1200),
+        completion('h2', 1201)
+      ].filter((entry) => entry.date >= from)
+    })
+    renderWithProviders(<HabitsPage />)
+    expect(await screen.findByText('401')).toBeInTheDocument()
+    expect(screen.getByText('Best 401')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show' }))
+    expect(screen.getByText('Best 2')).toBeInTheDocument()
+  })
+
   it('keeps habit names directly under the page h1 as level-2 headings', async () => {
     renderWithProviders(<HabitsPage />)
     expect(await screen.findByRole('heading', { level: 2, name: 'Reading' })).toBeInTheDocument()
@@ -107,6 +136,26 @@ describe('HabitsPage', () => {
         expect.objectContaining({ name: 'Stretch' })
       )
     )
+  })
+
+  it('keeps an edited name when keyboard or menu commands would replace the form', async () => {
+    renderHook(() => useGlobalShortcuts())
+    renderWithProviders(<HabitsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Actions for Reading' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    const name = within(await screen.findByRole('dialog')).getByLabelText('Name')
+    await user.type(name, ' papers')
+    fireEvent.keyDown(name, {
+      key: 'n',
+      ...(getPlatform().isMac ? { metaKey: true } : { ctrlKey: true })
+    })
+    act(() => {
+      windowApi.emit('app:command', { command: 'quickCreate' })
+      windowApi.emit('app:command', { command: 'openSettings' })
+    })
+    expect(useNavigation.getState().page).toBe('habits')
+    expect(screen.getByLabelText('Name')).toHaveValue('Reading papers')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
   })
 
   it('keeps the stored icon and colour when editing', async () => {

@@ -62,7 +62,21 @@ describe('voice schedule commands', () => {
   })
   it('uses tomorrow for future conflicts', () =>
     expect(parse('明天有时间冲突吗')).toEqual([{ type: 'plan', date: '2028-03-01' }]))
+  it('preserves the words of mixed-language titles', () => {
+    expect(parse('明天上午 9:00 提醒我提交 ICML paper。')).toEqual([
+      { type: 'reminder', at: '2028-03-01T09:00', title: '提交ICML paper' }
+    ])
+    expect(parse('午饭吃了 30 块。')).toMatchObject([{ amountCents: 3000, note: '午饭' }])
+  })
   it.each([
+    '我打算今晚花30块',
+    '今天想花30元',
+    '添加待办明天提交论文再帮我记账午饭三十块',
+    '明天提交论文然后开会',
+    '明天下午三点到四点再到五点开会',
+    'Remind me to call in 5 minutes at 9 pm',
+    'Remind me at 9 am to call at 10 am',
+    'Add a task to submit in 3 hours',
     '明天九点到十点开组会',
     '明天上午九点开组会',
     '明天上午十点到九点开组会',

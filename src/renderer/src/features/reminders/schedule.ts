@@ -5,6 +5,7 @@ import {
   wallTimeToInstant,
   type ZoneInput
 } from '@shared/dates'
+import type { Formatters } from '@renderer/hooks/useFormat'
 import type { ReminderTarget } from '@shared/ipc/channels/reminders'
 
 const HOUR = 3_600_000
@@ -68,4 +69,10 @@ export function readSchedule(
   } catch {
     return { error: 'Choose a valid date and time.' }
   }
+}
+
+/** Show seconds when a preset carries one, and always for the two-minute device test. */
+export function alertTime(format: Formatters, at: string, exact = false): string {
+  if (!exact && new Date(at).getUTCSeconds() === 0) return format.formatDateTimeWithZone(at)
+  return format.formatDate(at) + ' · ' + format.formatClock(at) + ' ' + format.formatZoneLabel(at)
 }

@@ -80,7 +80,7 @@ function EventCheck({
     )
   const first = conflicts[0]
   const waiting = events.isPending || events.externalPending
-  const incomplete = events.isError || events.externalError
+  const incomplete = events.isError || events.externalError || events.externalMissing > 0
   if (!first && !waiting && !incomplete) return null
   return (
     <div className="mt-1 text-meta" aria-live="polite">
@@ -106,10 +106,23 @@ function EventCheck({
   )
 }
 
-function Row({ action: a }: { action: VoiceAction }): React.JSX.Element | null {
+function Row({
+  action: a,
+  previous
+}: {
+  action: VoiceAction
+  previous: VoiceAction[]
+}): React.JSX.Element | null {
   const format = useFormat()
   const timed = (value: string): string =>
     format.formatDateTimeWithZone(wallTimeToInstant(value, format.zone))
+  // A second proposed meeting is not in the calendar query until this batch is saved.
+  const overlap =
+    a.type === 'event'
+      ? previous.find(
+          (other) => other.type === 'event' && other.start < a.end && other.end > a.start
+        )
+      : undefined
   let title: string
   let meta: string
   let value: string | undefined
@@ -140,6 +153,11 @@ function Row({ action: a }: { action: VoiceAction }): React.JSX.Element | null {
       <div className="min-w-0">
         <p className="[overflow-wrap:anywhere]">{title}</p>
         <p className="text-meta text-ink-3">{meta}</p>
+        {overlap?.type === 'event' && (
+          <p role="alert" className="text-meta text-signal [overflow-wrap:anywhere]">
+            Overlaps {shortened(overlap.title, 50)} in this command.
+          </p>
+        )}
         {a.type === 'event' && <EventCheck event={a} />}
       </div>
       {value && <span className="tabular text-lg break-all">{value}</span>}
@@ -162,7 +180,7 @@ export function Preview({
   return (
     <div>
       {actions.map((a, i) => (
-        <Row key={i} action={a} />
+        <Row key={i} action={a} previous={actions.slice(0, i)} />
       ))}
     </div>
   )

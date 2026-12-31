@@ -5,6 +5,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { safeStorage } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { interpret, loadKey, status, storeKey } from '../../src/main/assistant/cloud'
+import { voiceHandlers } from '../../src/main/ipc/handlers/voice'
+import type { HandlerContext } from '../../src/main/ipc/registry'
 import { commitVoice } from '../../src/main/assistant/commit'
 import { changeBus } from '../../src/main/database/changeBus'
 import { closeDatabase, openDatabase } from '../../src/main/database/connection'
@@ -96,6 +98,76 @@ describe('voice assistant cloud boundary', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('cannot recreate a key after disconnect while the keychain is unlocking', async () => {
+    vi.stubGlobal('process', Object.create(process, { platform: { value: 'darwin' } }))
+    const dir = mkdtempSync(join(tmpdir(), 'voice-save-'))
+    try {
+      let release!: (data: Buffer) => void
+      vi.mocked(safeStorage.encryptStringAsync).mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = resolve
+        })
+      )
+      const saving = storeKey(dir, key)
+      await storeKey(dir, null)
+      release(Buffer.from('encrypted'))
+      await expect(saving).rejects.toMatchObject({ code: 'PERMISSION' })
+      expect(readdirSync(dir)).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('cancels before keychain access returns without reserving or sending the transcript', async () => {
+    vi.stubGlobal('process', Object.create(process, { platform: { value: 'darwin' } }))
+    const dir = mkdtempSync(join(tmpdir(), 'voice-cancel-'))
+    try {
+      vi.mocked(safeStorage.encryptStringAsync).mockResolvedValueOnce(Buffer.from('encrypted'))
+      await storeKey(dir, key)
+      let release!: () => void
+      vi.mocked(safeStorage.decryptStringAsync).mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = () => resolve({ result: key, shouldReEncrypt: false })
+        })
+      )
+      const ctx = { db, paths: { userData: dir }, now: () => now } as HandlerContext
+      const query = { text: prompt, currency: 'CNY' } as const
+      const pending = voiceHandlers['voice:interpret'](query, ctx)
+      await expect(voiceHandlers['voice:interpret'](query, ctx)).rejects.toMatchObject({
+        code: 'CONFLICT'
+      })
+      voiceHandlers['voice:cancel']()
+      release()
+      await expect(pending).rejects.toMatchObject({ code: 'CANCELED' })
+      expect(request).not.toHaveBeenCalled()
+      expect(getMeta(db, 'voiceBudget')).toBeUndefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('aborts an in-flight request and keeps the estimate for usage already dispatched', async () => {
+    const controller = new AbortController()
+    request.mockImplementationOnce(
+      (_, options) =>
+        new Promise((_, reject) => {
+          options?.signal?.addEventListener('abort', () => reject(new Error('abort')))
+        })
+    )
+    const pending = interpret(db, key, prompt, 'CNY', now, zone, controller.signal)
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ code: 'CANCELED' })
+    expect(getMeta(db, 'voiceBudget')).toBe('2028-02/100000')
+  })
+
+  it('keeps the reservation if reported token use is impossible', async () => {
+    request.mockResolvedValueOnce(
+      reply(undefined, 'stop', { prompt_tokens: Number.MAX_SAFE_INTEGER, completion_tokens: 100 })
+    )
+    expect(await ask()).toEqual([todo])
+    expect(getMeta(db, 'voiceBudget')).toBe('2028-02/100000')
   })
 
   it('sends just the selected utterance and local context, returns a preview and settles usage', async () => {
@@ -244,6 +316,12 @@ describe('voice assistant confirmation', () => {
     expect(listTodos(db)).toEqual([previous])
     expect(listEvents(db)).toEqual([])
     expect(listMoneyEntries(db)).toEqual([])
+  })
+
+  it('avoids selecting the first occurrence of a repeated clock time for an alert', () => {
+    const alert = { type: 'reminder', title: 'Return book', at: '2028-11-05T01:30' } as const
+    expect(() => commitVoice(db, [alert], now)).toThrow(/occurs twice/)
+    expect(listTodos(db)).toEqual([])
   })
 
   it('rejects past reminders and creates one local target for a future reminder', () => {
