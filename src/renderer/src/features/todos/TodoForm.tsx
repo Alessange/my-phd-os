@@ -33,15 +33,27 @@ import { useCreateTodo, useDeleteTodo, useUpdateTodo } from './queries'
 import { ReminderDialog } from '../reminders/ReminderDialog'
 import { useReminderLinks } from '../reminders/queries'
 
+interface TodoDraft {
+  title?: string
+  date?: string
+  linkedMilestoneId?: string
+  incomeRelated?: boolean
+}
+
 /** Quick capture belongs to the shell. It never navigates away from work in progress. */
 export function QuickTodo(): React.JSX.Element | null {
-  const [draft, setDraft] = useState<{ date?: string; linkedMilestoneId?: string }>()
+  const [draft, setDraft] = useState<TodoDraft>()
   const format = useFormat()
   const today = todayInZone(format.zone, useNow())
   useCommandListener('todos:create', (args) => {
     const { page, params } = useNavigation.getState()
     const day = page === 'todos' && params.view === 'day' ? (params.date ?? today) : undefined
-    setDraft({ date: args.date ?? day, linkedMilestoneId: args.linkedMilestoneId })
+    setDraft({
+      title: args.title,
+      date: args.date ?? day,
+      linkedMilestoneId: args.linkedMilestoneId,
+      incomeRelated: args.incomeRelated === 'true'
+    })
   })
   return draft ? <TodoForm initial={draft} close={() => setDraft(undefined)} /> : null
 }
@@ -52,13 +64,16 @@ export function TodoForm({
   close
 }: {
   todo?: Todo
-  initial?: { date?: string; linkedMilestoneId?: string }
+  initial?: TodoDraft
   close: () => void
 }): React.JSX.Element {
-  const [title, setTitle] = useState(todo?.title ?? '')
+  const [title, setTitle] = useState(todo?.title ?? initial?.title ?? '')
   const [date, setDate] = useState(todo?.dueDate ?? initial?.date ?? '')
   const milestones = useMilestones()
   const [goal, setGoal] = useState(todo?.linkedMilestoneId ?? initial?.linkedMilestoneId ?? '')
+  const [incomeRelated, setIncomeRelated] = useState(
+    Boolean(todo ? todo.incomeRelated : initial?.incomeRelated)
+  )
   const [confirm, setConfirm] = useState(false)
   const [remind, setRemind] = useState(false)
   const [saved, setSaved] = useState<Todo>()
@@ -74,6 +89,7 @@ export function TodoForm({
   )
   const busy = create.isPending || update.isPending || remove.isPending
   const value = title.trim()
+  const valid = value.length > 0 && value.length <= 500
   const onSaved = (result: Todo): void => {
     if (remind) {
       setSaved(result)
@@ -109,7 +125,7 @@ export function TodoForm({
           className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
-            if (submitting.current || busy || !value) return
+            if (submitting.current || busy || !valid) return
             submitting.current = true
             const callbacks = {
               onSuccess: onSaved,
@@ -123,13 +139,19 @@ export function TodoForm({
                   id: todo.id,
                   title: value,
                   dueDate: date || null,
-                  linkedMilestoneId: goal || null
+                  linkedMilestoneId: goal || null,
+                  ...(incomeRelated !== Boolean(todo.incomeRelated) && { incomeRelated })
                 },
                 callbacks
               )
             else
               create.mutate(
-                { title: value, dueDate: date || undefined, linkedMilestoneId: goal || undefined },
+                {
+                  title: value,
+                  dueDate: date || undefined,
+                  linkedMilestoneId: goal || undefined,
+                  ...(incomeRelated && { incomeRelated })
+                },
                 callbacks
               )
           }}
@@ -146,6 +168,11 @@ export function TodoForm({
               onChange={(e) => setTitle(e.target.value)}
               className="text-lead"
             />
+            {value.length > 500 && (
+              <p role="alert" className="text-meta text-signal">
+                Shorten the task to 500 characters.
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="todo-date">Due date (optional)</Label>
@@ -198,22 +225,35 @@ export function TodoForm({
               </Select>
             </div>
           )}
-          {isMac && !todo?.completedAt && (
+          <div className="flex flex-col gap-2.5">
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink-2">
               <input
                 type="checkbox"
-                checked={remind}
-                onChange={(e) => setRemind(e.target.checked)}
+                checked={incomeRelated}
+                onChange={(e) => setIncomeRelated(e.target.checked)}
                 className="size-4 accent-ink"
               />
-              {linked ? 'Review Apple reminder after saving' : 'Set an Apple reminder after saving'}
+              Supports income goal
             </label>
-          )}
-          {linked && !remind && (
-            <p className="text-meta text-ink-3">
-              Your existing Apple reminder will stay unchanged.
-            </p>
-          )}
+            {isMac && !todo?.completedAt && (
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink-2">
+                <input
+                  type="checkbox"
+                  checked={remind}
+                  onChange={(e) => setRemind(e.target.checked)}
+                  className="size-4 accent-ink"
+                />
+                {linked
+                  ? 'Review Apple reminder after saving'
+                  : 'Set an Apple reminder after saving'}
+              </label>
+            )}
+            {linked && !remind && (
+              <p className="text-meta text-ink-3">
+                Your existing Apple reminder will stay unchanged.
+              </p>
+            )}
+          </div>
           <DialogFooter>
             {todo && (
               <Button
@@ -228,7 +268,7 @@ export function TodoForm({
             <Button variant="ghost" disabled={busy} onClick={close}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!value || busy}>
+            <Button type="submit" disabled={!valid || busy}>
               {remind ? 'Save and continue' : todo ? 'Save changes' : 'Add to-do'}
             </Button>
           </DialogFooter>

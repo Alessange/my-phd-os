@@ -1,4 +1,4 @@
-import { CalendarArrowUp, CircleAlert, Play } from 'lucide-react'
+import { CalendarArrowUp, CircleAlert, Play, TrendingUp } from 'lucide-react'
 import { addDays } from '@shared/dates'
 import type { Todo } from '@shared/types/todo'
 import { navigate } from '@renderer/app/navigation'
@@ -96,7 +96,17 @@ export function TodoList({ items, today, day, compact = false }: ListProps): Rea
                 completedAt && 'text-ink-3 line-through'
               )}
             >
-              <span className="line-clamp-2 [overflow-wrap:anywhere]">{title}</span>
+              <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                {todo.incomeRelated && (
+                  <span role="img" aria-label="Supports income goal" title="Supports income goal">
+                    <TrendingUp
+                      aria-hidden="true"
+                      className="mr-1.5 inline-block size-3.5 text-ink-3"
+                    />
+                  </span>
+                )}
+                {title}
+              </span>
               {!compact && goal && (
                 <span className="block truncate text-meta text-ink-3">{goal.title}</span>
               )}

@@ -80,7 +80,7 @@ test('ordered sections, one-click reschedule and undo, day and night layouts', a
     for (const t of items) await window.api.invoke('todos:create', t)
   }, tasks)
   await page.keyboard.press(mod + '+6')
-  await expect(page.getByText(tasks[0].title)).toBeVisible()
+  await expect(page.getByRole('main').getByText(tasks[0].title)).toBeVisible()
   await expect(page.locator('main h2')).toHaveText(['Overdue', 'Today', 'Upcoming', 'No date'])
   await page.mouse.move(0, 0)
   for (const theme of ['light', 'dark'] as const) {

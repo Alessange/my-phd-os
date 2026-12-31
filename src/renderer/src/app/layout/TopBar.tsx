@@ -1,5 +1,5 @@
 import { VoiceButton } from '@renderer/features/voice/VoiceButton'
-import { Search } from 'lucide-react'
+import { Search, Clock3 } from 'lucide-react'
 import { useCommandPalette } from '@renderer/app/commands'
 import { getPage, resolveCreateAction, useNavigation } from '@renderer/app/navigation'
 import { triggerQuickCreate } from '@renderer/app/quickCreate'
@@ -37,7 +37,7 @@ function Dateline(): React.JSX.Element {
  * panel text). It carries the page label as screen-reader text (one visible title per page lives in
  * the page's `h1`).
  */
-export function TopBar(): React.JSX.Element {
+export function TopBar({ showPlan }: { showPlan?: () => void }): React.JSX.Element {
   const pageId = useNavigation((state) => state.page)
   const params = useNavigation((state) => state.params)
   const page = getPage(pageId)
@@ -60,7 +60,20 @@ export function TopBar(): React.JSX.Element {
       >
         <span className="sr-only">{page.label}</span>
         <Dateline />
-        <FocusClock />
+        {showPlan && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="app-no-drag"
+            onClick={showPlan}
+            aria-label="Show today's plan"
+            title="Show today’s plan"
+          >
+            <Clock3 aria-hidden="true" />
+            Plan
+          </Button>
+        )}
+        <FocusClock showTitle={!!showPlan} />
         <div className="ml-auto flex items-center gap-2">
           {isMac && <VoiceButton />}
           <Button

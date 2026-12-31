@@ -21,16 +21,18 @@ type Currency = (typeof MONEY_CURRENCIES)[number]
 export function CurrencySelect({
   value,
   onChange,
+  id = 'entry-currency',
   bare = false
 }: {
   value: string
   onChange: (currency: Currency) => void
+  id?: string
   bare?: boolean
 }): React.JSX.Element {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
-        id={bare ? undefined : 'entry-currency'}
+        id={bare ? undefined : id}
         aria-label="Currency"
         variant={bare ? 'bare' : 'field'}
         className={bare ? '' : 'w-full'}
@@ -45,6 +47,55 @@ export function CurrencySelect({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** Shared entry and goal fields keep the same precision, validation and currency choices. */
+export function AmountFields({
+  id,
+  amountField,
+  value,
+  setValue,
+  currency,
+  setCurrency,
+  disabled
+}: {
+  id: string
+  amountField?: React.Ref<HTMLInputElement>
+  value: string
+  setValue: (value: string) => void
+  currency: string
+  setCurrency: (currency: Currency) => void
+  disabled: boolean
+}): React.JSX.Element {
+  const invalid = !!value && !parseCents(value)
+  return (
+    <fieldset
+      disabled={disabled}
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] gap-x-6 gap-y-1"
+    >
+      <Label htmlFor={id + '-amount'}>Amount</Label>
+      <Label htmlFor={id + '-currency'}>Currency</Label>
+      <Input
+        id={id + '-amount'}
+        ref={amountField}
+        inputMode="decimal"
+        autoComplete="off"
+        required
+        value={value}
+        placeholder="0.00"
+        className="text-lead tabular"
+        aria-invalid={invalid}
+        aria-describedby={invalid ? id + '-error' : undefined}
+        onChange={(event) => setValue(event.target.value)}
+      />
+      <CurrencySelect id={id + '-currency'} value={currency} onChange={setCurrency} />
+      {invalid && (
+        <p role="alert" id={id + '-error'} className="col-span-2 text-meta text-signal">
+          Enter a positive amount with up to two decimal places.
+        </p>
+      )}
+    </fieldset>
   )
 }
 
@@ -66,7 +117,6 @@ export function EntryForm({
   const amountField = useRef<HTMLInputElement>(null)
   const [note, setNote] = useState('')
   const cents = parseCents(value)
-  const invalid = Boolean(value) && !cents
   const create = useCreateEntry()
   const submitting = useRef(false)
   const ready = !create.isPending && isAllDayDate(date) && !!cents
@@ -113,29 +163,15 @@ export function EntryForm({
               { value: 'income', label: 'Income' }
             ]}
           />
-          <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-6 gap-y-1">
-            <Label htmlFor="entry-amount">Amount</Label>
-            <Label htmlFor="entry-currency">Currency</Label>
-            <Input
-              id="entry-amount"
-              ref={amountField}
-              inputMode="decimal"
-              autoComplete="off"
-              required
-              value={value}
-              placeholder="0.00"
-              className="text-lead tabular"
-              aria-invalid={invalid}
-              aria-describedby={invalid ? 'entry-error' : undefined}
-              onChange={(event) => setValue(event.target.value)}
-            />
-            <CurrencySelect value={currency} onChange={setCurrency} />
-            {invalid && (
-              <p role="alert" id="entry-error" className="col-span-2 text-meta text-signal">
-                Enter a positive amount with up to two decimal places.
-              </p>
-            )}
-          </div>
+          <AmountFields
+            id="entry"
+            amountField={amountField}
+            value={value}
+            setValue={setValue}
+            currency={currency}
+            setCurrency={setCurrency}
+            disabled={create.isPending}
+          />
           <div className="flex flex-col gap-1">
             <Label htmlFor="entry-date">Date</Label>
             <Input

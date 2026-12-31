@@ -9,8 +9,14 @@ import {
   TIMELINE_VIEWS
 } from '../types/settings'
 import { isoInstantSchema, timezoneSchema } from './common'
+import { createMoneyEntryInputSchema } from './activity'
 
 export const pageIdSchema = z.enum(PAGE_IDS)
+const focusBlockMinutes: z.ZodType<number, number> = z.union([
+  z.literal(25),
+  z.literal(45),
+  z.literal(60)
+])
 
 export const appSettingsSchema = z.object({
   timezone: z.union([z.literal('system'), timezoneSchema]),
@@ -25,7 +31,9 @@ export const appSettingsSchema = z.object({
     .min(1)
     .max(24 * 7),
   refreshOnLaunch: z.boolean(),
-  requestTimeoutMs: z.number().int().min(1_000).max(120_000)
+  requestTimeoutMs: z.number().int().min(1_000).max(120_000),
+  incomeGoal: createMoneyEntryInputSchema.pick({ currency: true, amountCents: true }).nullish(),
+  focusBlockMinutes: focusBlockMinutes.optional()
 })
 export const updateSettingsInputSchema = appSettingsSchema.partial()
 export type UpdateSettingsInput = z.infer<typeof updateSettingsInputSchema>

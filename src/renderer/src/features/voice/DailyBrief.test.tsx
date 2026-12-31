@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, DEFAULT_UI_STATE } from '@shared/types/settings'
 import { useNavigation } from '@renderer/app/navigation'
 import { renderWithProviders } from '@renderer/test/renderWithProviders'
@@ -15,7 +15,13 @@ const times = { createdAt: now, updatedAt: now }
 const task = { id: 'draft', title: 'Revise draft', dueDate: date, ...times }
 const session = { id: 'session', todoId: task.id, title: task.title, startedAt: now }
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(now))
   windowApi.respond('settings:get', {
     settings: { ...DEFAULT_SETTINGS, timezone: 'UTC', clock: '24h' },
     ui: DEFAULT_UI_STATE

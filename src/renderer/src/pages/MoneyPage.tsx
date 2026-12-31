@@ -20,10 +20,13 @@ import {
   AlertDialogTitle
 } from '@renderer/components/ui/alert-dialog'
 import { Button } from '@renderer/components/ui/button'
+import { Progress } from '@renderer/components/ui/progress'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { CurrencySelect, EntryForm } from '@renderer/features/money/EntryForm'
+import { IncomeGoalDialog } from '@renderer/features/money/IncomeGoalDialog'
 import {
   amount,
+  incomeProgress,
   latestCurrency,
   ledger,
   periodRange,
@@ -32,6 +35,7 @@ import {
 import { useMoney, useDeleteEntry } from '@renderer/features/money/queries'
 import { useFormat } from '@renderer/hooks/useFormat'
 import { useNow } from '@renderer/hooks/useNow'
+import { useSettings } from '@renderer/hooks/useSettings'
 
 const addEntry = (): void =>
   navigate('money', { ...useNavigation.getState().params, create: 'true' })
@@ -152,19 +156,19 @@ function MoneyView({
           </div>
         </div>
       </PageHeader>
-      <dl
-        aria-label={currency + ' totals'}
-        className="flex flex-wrap gap-x-16 gap-y-4 border-y border-line py-6"
-      >
-        {summaries.map(([name, total]) => (
-          <div className="min-w-0 flex-1 basis-36" key={name}>
-            <dt className="text-sm text-ink-3">{name}</dt>
-            <dd className="tabular mt-1 text-title break-words text-ink">
-              {amount(total, currency)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="border-y border-line py-6">
+        <dl aria-label={currency + ' totals'} className="flex flex-wrap gap-x-16 gap-y-4">
+          {summaries.map(([name, total]) => (
+            <div className="min-w-0 flex-1 basis-36" key={name}>
+              <dt className="text-sm text-ink-3">{name}</dt>
+              <dd className="tabular mt-1 text-title break-words text-ink">
+                {amount(total, currency)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <IncomeGoal entries={entries} today={today} currency={currency} />
+      </div>
       {days.size === 0 && (
         <EmptyState
           title={'No ' + currency + ' entries for this ' + period + '.'}
@@ -242,5 +246,49 @@ function MoneyView({
         </AlertDialog>
       )}
     </Page>
+  )
+}
+
+function IncomeGoal({
+  entries,
+  today,
+  currency
+}: {
+  entries: MoneyEntry[]
+  today: string
+  currency: string
+}): React.JSX.Element {
+  const { settings, isLoaded } = useSettings()
+  const [editing, setEditing] = useState(false)
+  const goal = settings.incomeGoal
+  const progress = useMemo(() => incomeProgress(entries, goal, today), [entries, goal, today])
+  const amounts =
+    goal && progress
+      ? amount(progress.income, goal.currency) +
+        ' of ' +
+        amount(BigInt(goal.amountCents), goal.currency)
+      : ''
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-2">
+      {goal && progress && (
+        <>
+          <span>Income goal · This month</span>
+          <Progress
+            className="min-w-24 flex-1"
+            aria-label="Monthly income goal"
+            aria-valuetext={amounts}
+            value={Math.min(100, Number((progress.income * 100n) / BigInt(goal.amountCents)))}
+          />
+          <span className="tabular break-words text-ink">
+            {amounts}
+            {progress.remaining === 0n && ' · Goal reached'}
+          </span>
+        </>
+      )}
+      <Button variant="link" disabled={!isLoaded} onClick={() => setEditing(true)}>
+        {goal ? 'Edit goal' : 'Set monthly income goal'}
+      </Button>
+      {editing && <IncomeGoalDialog initialCurrency={currency} close={() => setEditing(false)} />}
+    </div>
   )
 }

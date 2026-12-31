@@ -72,7 +72,7 @@ test('plan on a selected day, focus across pages, finish, and review by mileston
   await form.getByLabel('Task').press('Enter')
   await expect(form).toBeHidden()
   await page.getByRole('radio', { name: 'Day' }).click()
-  await expect(page.getByText('Review the pilot results')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Review the pilot results')).toBeVisible()
   await settle(page)
   await page.screenshot({ path: resolve(screenshots, 'day-plan.png'), scale: 'css' })
   expect(launched.pageErrors).toEqual([])

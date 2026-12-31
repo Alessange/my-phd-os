@@ -12,8 +12,8 @@ import { api } from '@renderer/lib/api'
 import { queryKeys } from '@renderer/lib/queryKeys'
 import { toastError } from '@renderer/lib/toast'
 
-export const useMoney = (): UseQueryResult<MoneyEntry[], unknown> =>
-  useQuery({ queryKey: queryKeys.money.list(), queryFn: () => api('money:list') })
+export const useMoney = (enabled = true): UseQueryResult<MoneyEntry[], unknown> =>
+  useQuery({ enabled, queryKey: queryKeys.money.list(), queryFn: () => api('money:list') })
 
 function useMoneyMutation<T, R>(
   mutationFn: (input: T) => Promise<R>

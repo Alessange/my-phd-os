@@ -30,6 +30,25 @@ Windows and Linux builds are configured but have never been built or tested.
   one currency at a time. There is no bank connection or currency conversion.
 - **Settings** — formats, conference sources, and JSON backup and restore.
 
+## Your next focus block
+
+Open the app to see one task and the earliest opening left today. Select the time to see
+the day in Calendar, or **Start focus** when you’re free. A running timer stays in front
+until you stop it or complete the task. The suggested end is a cue to pause. The app never
+reserves time, replies to invitations or starts a timer on its own.
+
+- Overdue tasks come first, followed by today’s tasks and undated ones. Within each group,
+  tasks with fewer full focus blocks today get priority. A partial block shortens the next one.
+  If there’s no task, you can review a draft based on a deadline or active milestone.
+- Open the sliders to choose 25, 45 (default) or 60 minutes. Shorter gaps are rounded down
+  to five-minute increments. The plan skips gaps under 15 minutes and withholds a time
+  if a connected calendar could not be checked. The chevron hides the strip until you
+  choose **Plan** or reopen the app.
+- Set an optional monthly goal here or in **Money**. Check **Supports income goal** on
+  relevant tasks. They win ties while you’re below the goal. Only recorded income in the
+  selected currency from the first of this month through today counts. Amounts stay out
+  of the strip. All recommendations are calculated on your device.
+
 ## Everyday shortcuts
 
 Press `⌘T` on any page, type a task and press Enter. In **To-dos › Day** the task goes
@@ -51,7 +70,7 @@ calendar events. My PhD OS uses read-only EventKit calls. Select specific calend
 calendars short names. Add an account in [Apple Calendar](https://support.apple.com/guide/calendar/icl4308d6701/mac)
 first if it is missing from this Mac.
 
-The calendar checks for changes once a minute while open and on returning to the window.
+The app checks for changes once a minute while Calendar or the focus plan is open and on returning to the window.
 The grid uses the selected dates. The invitation list also includes the next two weeks.
 Pending invites appear when the source exposes them through EventKit. Reply in Apple Calendar.
 A standalone email attachment can be dropped on the Calendar page as an `.ics` file.

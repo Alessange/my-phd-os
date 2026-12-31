@@ -292,15 +292,11 @@ export default function CalendarPage(): React.JSX.Element {
   useCommandListener('calendar:export', openExport)
   useCommandListener('calendar:view', changeView)
 
-  // Deep links (derived during render; each tracks the param's current value).
-  const [lastViewParam, setLastViewParam] = useState<string>()
-  if (params.view !== lastViewParam) {
-    setLastViewParam(params.view)
+  // Each new navigation can request the same day again after manual board changes.
+  const [lastLink, setLastLink] = useState<typeof params>()
+  if (params !== lastLink) {
+    setLastLink(params)
     if (isView(params.view)) setViewState(params.view)
-  }
-  const [lastDateParam, setLastDateParam] = useState<string | undefined>()
-  if (params.date !== lastDateParam) {
-    setLastDateParam(params.date)
     if (isDateKey(params.date)) setDate(params.date)
   }
   const [lastEventParam, setLastEventParam] = useState<string | undefined>()

@@ -4,6 +4,7 @@ import type { Todo } from '@shared/types/todo'
 import { changeBus } from '../changeBus'
 import { getMilestone } from './milestones'
 import {
+  bool,
   buildSet,
   newId,
   notFound,
@@ -12,16 +13,19 @@ import {
   orNull,
   prepared,
   str,
+  toInt,
   type Row
 } from './shared'
 
-const COLUMNS = 'id, title, due_date, linked_milestone_id, completed_at, created_at, updated_at'
+const COLUMNS =
+  'id, title, due_date, linked_milestone_id, income_related, completed_at, created_at, updated_at'
 
 const rowToTodo = (row: Row): Todo => ({
   id: str(row.id),
   title: str(row.title),
   dueDate: optStr(row.due_date),
   linkedMilestoneId: optStr(row.linked_milestone_id),
+  ...(bool(row.income_related) && { incomeRelated: true }),
   completedAt: optStr(row.completed_at),
   createdAt: str(row.created_at),
   updatedAt: str(row.updated_at)
@@ -47,11 +51,12 @@ export const createTodo = (db: DatabaseSync, input: CreateTodoInput): Todo => {
   if (input.linkedMilestoneId !== undefined) getMilestone(db, input.linkedMilestoneId)
   const id = newId()
   const now = nowIso()
-  prepared(db, `INSERT INTO todos (${COLUMNS}) VALUES (?, ?, ?, ?, NULL, ?, ?)`).run(
+  prepared(db, `INSERT INTO todos (${COLUMNS}) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`).run(
     id,
     input.title,
     orNull(input.dueDate),
     orNull(input.linkedMilestoneId),
+    toInt(input.incomeRelated),
     now,
     now
   )
@@ -67,6 +72,7 @@ export const updateTodo = (db: DatabaseSync, input: UpdateTodoInput): Todo => {
     title: input.title,
     due_date: input.dueDate,
     linked_milestone_id: input.linkedMilestoneId,
+    income_related: input.incomeRelated === undefined ? undefined : toInt(input.incomeRelated),
     completed_at:
       input.completed === undefined
         ? undefined

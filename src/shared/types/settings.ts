@@ -35,6 +35,9 @@ export interface AppSettings {
   subscriptionRefreshIntervalHours: number
   refreshOnLaunch: boolean
   requestTimeoutMs: number
+  /** Recurring monthly gross income target in one currency. Null removes it. */
+  incomeGoal?: { currency: string; amountCents: number } | null
+  focusBlockMinutes?: number
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -47,7 +50,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   launchPage: 'last',
   subscriptionRefreshIntervalHours: 6,
   refreshOnLaunch: true,
-  requestTimeoutMs: 20000
+  requestTimeoutMs: 20000,
+  incomeGoal: null,
+  focusBlockMinutes: 45
 }
 
 export const DEADLINES_TABS = ['conference', 'personal'] as const

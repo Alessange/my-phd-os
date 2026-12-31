@@ -1,19 +1,13 @@
-import { dayWindow } from '../calendar/lib/availability'
-import { findConflicts, unifyOccurrences } from '../calendar/lib/conflicts'
-import { useMemo } from 'react'
 import { nearestFollowedDeadline } from '@shared/conferences/views'
+import { findConflicts } from '../calendar/lib/conflicts'
+import { useDay } from '../plan/useDay'
 import { startOfDayInZone, todayInZone } from '@shared/dates'
 import type { PageId } from '@shared/types/settings'
 import { navigate } from '@renderer/app/navigation'
 import { Button } from '@renderer/components/ui/button'
-import { useCalendarEvents } from '@renderer/features/calendar/api'
-import { expandOccurrences } from '@renderer/features/calendar/lib/occurrences'
 import { useFollowedConferences } from '@renderer/features/conference-deadlines/api'
-import { useSessionAction, useSessions } from '@renderer/features/focus/queries'
 import { usePersonalDeadlines } from '@renderer/features/personal-deadlines/api'
-import { useTodos } from '@renderer/features/todos/queries'
 import { useFormat } from '@renderer/hooks/useFormat'
-import { useNow } from '@renderer/hooks/useNow'
 
 function BriefLink({
   label,
@@ -48,26 +42,12 @@ export function DailyBrief({
 }): React.JSX.Element {
   const format = useFormat()
   const { zone } = format
-  const now = useNow({ precision: 'minute' })
-  const todayKey = todayInZone(zone, now)
-  const today = date === todayKey
+  const day = useDay(date)
+  const { today, now, range, plan, events: occurrences, calendarFailed } = day
   const from = today ? now : startOfDayInZone(date, zone)
-  const range = useMemo(() => dayWindow(date, date, zone), [date, zone])
-  const events = useCalendarEvents({ rangeStart: range.start, rangeEnd: range.end })
-  const todos = useTodos()
-  const sessions = useSessions()
-  const focus = useSessionAction()
   const personal = usePersonalDeadlines()
   const conferences = useFollowedConferences()
-  const occurrences = useMemo(
-    () =>
-      unifyOccurrences(expandOccurrences(events.data ?? [], range, zone)).filter(
-        (item) => item.event.status !== 'cancelled'
-      ),
-    [events.data, range, zone]
-  )
-  const queries = [events, todos, sessions, personal, conferences]
-  if (events.externalPending || queries.some((query) => query.isPending))
+  if (day.waiting || personal.isPending || conferences.isPending)
     return <p role="status">Checking your day…</p>
   const open = (page: PageId, params: Record<string, string>) => (): void => {
     navigate(page, params)
@@ -95,18 +75,18 @@ export function DailyBrief({
     (c) => Date.parse(c.end) > start && Date.parse(c.start) < Date.parse(range.end)
   )
   const conflict = conflicts[0]
-  const running = sessions.data?.find((session) => !session.endedAt)
-  const tasks = (todos.data ?? []).filter((task) => !task.completedAt)
+  const running = plan.running
+  const tasks = day.tasks.filter((task) => !task.completedAt)
   const dated = tasks
     .filter((task) => task.dueDate)
     .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
   const active = today && running ? tasks.find((task) => task.id === running.todoId) : undefined
-  const task =
-    active ??
-    (today ? undefined : dated.find((task) => task.dueDate === date)) ??
-    dated.find((task) => task.dueDate && task.dueDate <= date) ??
-    tasks.find((task) => !task.dueDate) ??
-    dated[0]
+  const task = today
+    ? plan.task
+    : (dated.find((task) => task.dueDate === date) ??
+      dated.find((task) => task.dueDate && task.dueDate <= date) ??
+      tasks.find((task) => !task.dueDate) ??
+      dated[0])
   const hint = active
     ? 'In focus'
     : !task?.dueDate
@@ -115,15 +95,19 @@ export function DailyBrief({
         ? today
           ? 'Due today'
           : 'Due on this day'
-        : task.dueDate < todayKey
+        : task.dueDate < todayInZone(zone, now)
           ? 'Overdue'
           : 'Next to-do'
   const taskLabel =
     !active && task?.dueDate && task.dueDate !== date
       ? hint + ' · ' + format.formatDate(task.dueDate)
       : hint
-  const calendarFailed = !!events.externalError || events.externalMissing > 0 || events.isError
-  const failed = calendarFailed || queries.some((query) => query.isError)
+  const failed =
+    calendarFailed || day.taskFailed || day.moneyFailed || personal.isError || conferences.isError
+  const slot = today ? plan.slot : undefined
+  const planLabel = [taskLabel, today && plan.incomePriority && 'Income goal', day.slotLabel]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -164,13 +148,9 @@ export function DailyBrief({
       )}
       {task && (
         <div className="flex items-center gap-4 border-t border-line">
-          <BriefLink label={taskLabel} title={task.title} open={open('todos', { id: task.id })} />
-          {today && !running && sessions.isSuccess && (
-            <Button
-              size="sm"
-              disabled={focus.isPending}
-              onClick={() => focus.mutate({ start: task.id }, { onSuccess: close })}
-            >
+          <BriefLink label={planLabel} title={task.title} open={open('todos', { id: task.id })} />
+          {today && !running && !day.taskFailed && slot && Date.parse(slot.start) <= start && (
+            <Button size="sm" disabled={day.starting} onClick={() => day.startFocus(close)}>
               Focus
             </Button>
           )}

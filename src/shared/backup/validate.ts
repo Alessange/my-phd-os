@@ -14,17 +14,19 @@ const cellSchema = z.union([z.string(), z.number(), z.null()])
 const rowSchema = z.record(z.string().min(1).max(200), cellSchema)
 
 // Backups contain SQLite rows, so the camel-case IPC schemas cannot be applied directly here.
-const todoRowsSchema = z.array(
-  z.strictObject({
-    id: idSchema,
-    title: titleSchema,
-    due_date: isoDateSchema.nullable(),
-    linked_milestone_id: idSchema.nullable().optional(),
-    completed_at: isoInstantSchema.nullable(),
-    created_at: isoInstantSchema,
-    updated_at: isoInstantSchema
-  })
-)
+const legacyTodoRow = z.strictObject({
+  id: idSchema,
+  title: titleSchema,
+  due_date: isoDateSchema.nullable(),
+  linked_milestone_id: idSchema.nullable().optional(),
+  completed_at: isoInstantSchema.nullable(),
+  created_at: isoInstantSchema,
+  updated_at: isoInstantSchema
+})
+// Leave the column absent on legacy rows so Merge preserves an existing local tag.
+// On Replace, SQLite supplies the default for every restored task.
+const legacyTodoRowsSchema = z.array(legacyTodoRow)
+const todoRowsSchema = z.array(legacyTodoRow.extend({ income_related: z.literal([0, 1]) }))
 
 const money = createMoneyEntryInputSchema.shape
 const moneyRowsSchema = z.array(
@@ -116,7 +118,9 @@ export const validateBackup = (raw: unknown, currentSchemaVersion: number): Back
   const tables: BackupFile['tables'] = {}
   for (const [name, rows] of Object.entries(parsed.data.tables)) {
     if (name === 'todos' || name === 'money_entries' || name === 'focus_sessions') {
-      const result = tableSchemas[name].safeParse(rows)
+      const schema =
+        name === 'todos' && schemaVersion < 73 ? legacyTodoRowsSchema : tableSchemas[name]
+      const result = schema.safeParse(rows)
       if (!result.success) {
         const field = [name, ...result.error.issues[0].path].join('.')
         return { ok: false, code: 'INVALID_BACKUP', message: `Invalid backup data (${field})` }

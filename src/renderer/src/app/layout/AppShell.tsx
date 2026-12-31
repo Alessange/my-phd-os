@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { TodayPlan } from '@renderer/features/plan/TodayPlan'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigation } from '@renderer/app/navigation'
 import { useShell } from '@renderer/app/shell'
 import { PageActionProvider } from '@renderer/components/common/PageAction'
@@ -17,6 +18,7 @@ import { TopBar } from './TopBar'
  */
 export function AppShell({ children }: { children: ReactNode }): React.JSX.Element {
   const { ui, settings, isLoaded, error, refetch } = useSettings()
+  const [showPlan, setShowPlan] = useState(true)
   const { lastPage, sidebarCollapsed } = ui
   const { launchPage } = settings
 
@@ -39,7 +41,8 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
       <div className="flex h-full w-full overflow-hidden bg-background text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar />
+          <TopBar showPlan={showPlan ? undefined : () => setShowPlan(true)} />
+          {showPlan && <TodayPlan collapse={() => setShowPlan(false)} />}
           <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
             {children}
           </main>
