@@ -2,6 +2,7 @@ import { CalendarArrowUp, CircleAlert, Play, TrendingUp } from 'lucide-react'
 import { addDays } from '@shared/dates'
 import type { Todo } from '@shared/types/todo'
 import { navigate } from '@renderer/app/navigation'
+import { inFullWindow } from '@renderer/app/miniMode'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { useMilestones } from '@renderer/features/timeline/api'
@@ -65,7 +66,8 @@ export function TodoList({ items, today, day, compact = false }: ListProps): Rea
                   { id, completed },
                   {
                     onSuccess: () => {
-                      if (completed)
+                      // In the mini day list, completed rows stay visible and can be unchecked.
+                      if (completed && (!(compact && day) || reminder))
                         toastUndo(
                           reminder
                             ? 'To-do completed. Apple reminder unchanged.'
@@ -80,13 +82,15 @@ export function TodoList({ items, today, day, compact = false }: ListProps): Rea
             <button
               type="button"
               onClick={() =>
-                navigate(
-                  'todos',
-                  day
-                    ? { id, view: 'day', date: day }
-                    : completedAt
-                      ? { id, view: 'completed' }
-                      : { id }
+                inFullWindow(() =>
+                  navigate(
+                    'todos',
+                    day
+                      ? { id, view: 'day', date: day }
+                      : completedAt
+                        ? { id, view: 'completed' }
+                        : { id }
+                  )
                 )
               }
               title={title}

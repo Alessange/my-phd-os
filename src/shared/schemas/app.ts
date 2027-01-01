@@ -4,6 +4,8 @@ import { CLEAR_ALL_DATA_CONFIRMATION, BACKUP_IMPORT_MODES } from '../types/data'
 import { httpUrlSchema } from './common'
 
 export const openExternalRequestSchema = z.object({ url: httpUrlSchema })
+export const miniModeRequestSchema = z.strictObject({ enabled: z.boolean() })
+export const miniListRequestSchema = miniModeRequestSchema.extend({ rows: z.int().min(0).max(4) })
 
 /** One renderer log line. `context` is primitive-only and bounded; main sanitises it again. */
 export const logRequestSchema = z.object({

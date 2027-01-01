@@ -1,4 +1,6 @@
 import { app } from 'electron'
+import { AppError } from '@shared/errors'
+import { setMiniExpanded, setMiniMode } from '../../windows/miniWindow'
 import type { AppInfo } from '@shared/types/app'
 import { openDataDirectory } from '../../filesystem/dataDirectory'
 import { logger, sanitizeRendererContext } from '../../logging/logger'
@@ -23,6 +25,18 @@ const buildAppInfo = (ctx: HandlerContext): AppInfo => ({
 })
 
 export const appHandlers = {
+  'app:miniList': ({ enabled, rows }, ctx) => {
+    const window = ctx.window
+    if (!window || window.isDestroyed()) return null
+    const tab = window.getBounds()
+    if (!setMiniExpanded(window, enabled, rows)) return null
+    const panel = window.getBounds()
+    return { bottom: panel.y < tab.y, right: panel.x < tab.x }
+  },
+  'app:miniMode': ({ enabled }, ctx) => {
+    if (!ctx.window) throw new AppError('IO', 'No window is available.')
+    return setMiniMode(ctx.window, enabled)
+  },
   'app:homepage': homepage,
   'app:getInfo': (_request, ctx): AppInfo => buildAppInfo(ctx),
 

@@ -6,6 +6,7 @@ import { DatabaseErrorScreen } from './app/layout/DatabaseErrorScreen'
 import { ThemeProvider } from './app/layout/ThemeProvider'
 import { useResolvedTheme } from './app/layout/themeContext'
 import { useNavigation } from './app/navigation'
+import { useMiniMode } from './app/miniMode'
 import { queryClient } from './app/queryClient'
 import { useGlobalShortcuts } from './app/shortcuts'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
@@ -114,7 +115,15 @@ function AppGate(): React.JSX.Element {
 
 function ThemedToaster(): React.JSX.Element {
   const theme = useResolvedTheme()
-  return <Toaster theme={theme} {...toasterProps} />
+  const mini = useMiniMode()
+  return (
+    <Toaster
+      theme={theme}
+      {...toasterProps}
+      className={mini ? 'mini-toaster' : undefined}
+      visibleToasts={mini ? 1 : 3}
+    />
+  )
 }
 
 export default function App(): React.JSX.Element {

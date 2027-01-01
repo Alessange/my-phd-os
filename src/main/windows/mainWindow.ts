@@ -9,6 +9,7 @@ import {
   type WindowState
 } from '../database/repositories/settings'
 import { logAppError, logger } from '../logging/logger'
+import { windowStateForPersistence } from './miniWindow'
 
 export const DEFAULT_WINDOW_SIZE = { width: 1440, height: 900 } as const
 export const MIN_WINDOW_SIZE = { width: 960, height: 640 } as const
@@ -162,15 +163,8 @@ export const attachWindowStatePersistence = (
 
   const save = (): void => {
     if (window.isDestroyed() || window.isMinimized() || window.isFullScreen()) return
-    const normal = window.getNormalBounds()
     try {
-      setWindowState(db, {
-        x: normal.x,
-        y: normal.y,
-        width: normal.width,
-        height: normal.height,
-        isMaximized: window.isMaximized()
-      })
+      setWindowState(db, windowStateForPersistence(window))
     } catch (error) {
       logAppError('window.persist', error)
     }

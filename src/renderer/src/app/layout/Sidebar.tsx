@@ -1,4 +1,6 @@
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, PictureInPicture2 } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { enterMiniMode, useMiniMode } from '@renderer/app/miniMode'
 import { PAGES, useNavigation } from '@renderer/app/navigation'
 import { useShell } from '@renderer/app/shell'
 import { KeyboardHint } from '@renderer/components/common/KeyboardHint'
@@ -27,6 +29,13 @@ export function Sidebar(): React.JSX.Element {
   const collapsed = useShell((state) => state.sidebarCollapsed)
   const toggleSidebar = useShell((state) => state.toggleSidebar)
   const { isMac } = usePlatform()
+  const mini = useMiniMode()
+  const trigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!mini) return
+    const button = trigger.current
+    return () => button?.focus({ preventScroll: true })
+  }, [mini])
 
   return (
     <aside
@@ -102,6 +111,20 @@ export function Sidebar(): React.JSX.Element {
         )}
       >
         <ThemeToggle variant="menu" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              ref={trigger}
+              variant="ghost"
+              size="icon"
+              aria-label="Mini mode"
+              onClick={() => void enterMiniMode()}
+            >
+              <PictureInPicture2 aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          {!mini && <TooltipContent side="right">Mini mode</TooltipContent>}
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

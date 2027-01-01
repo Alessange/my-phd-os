@@ -49,6 +49,15 @@ reserves time, replies to invitations or starts a timer on its own.
   selected currency from the first of this month through today counts. Amounts stay out
   of the strip. All recommendations are calculated on your device.
 
+## Mini mode
+
+Choose **Mini mode** beside the theme button to keep a small **Today** tab above other
+windows. Drag the grip to move it. Hover over Today or select it with the keyboard to
+see the same tasks as **To-dos → Day** for today. Check or uncheck a task in place.
+Move the pointer away to tuck the list back into the corner. Selecting a task or
+adding one opens the full editor. Press **Esc** or click the expand icon to return
+to the previous page. The app always reopens at full size.
+
 ## My homepage
 
 Choose **My homepage** near the bottom of the sidebar and save a public HTTPS address

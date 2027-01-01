@@ -629,6 +629,27 @@
   -webkit-app-region: no-drag;
 }
 
+/* Keep the Today tab and its restore control clear of notifications. */
+body:has([data-mini-panel='closed']) .mini-toaster {
+  display: none;
+}
+
+[data-sonner-toaster].mini-toaster {
+  --width: calc(100vw - 16px) !important;
+  inset: auto 8px 8px !important;
+}
+
+body:has([data-mini-panel='bottom']) .mini-toaster {
+  bottom: 60px !important;
+}
+
+.mini-toaster [data-sonner-toast] {
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
+  padding: 10px !important;
+  gap: 6px !important;
+}
+
 /* Thin, theme-aware scrollbars (standard properties; no ::-webkit-scrollbar). */
 @utility scrollbar-thin {
   scrollbar-width: thin;

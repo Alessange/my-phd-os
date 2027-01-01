@@ -1,4 +1,6 @@
 import { TodayPlan } from '@renderer/features/plan/TodayPlan'
+import { MiniTodos } from '@renderer/features/todos/MiniTodos'
+import { useMiniMode } from '@renderer/app/miniMode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigation } from '@renderer/app/navigation'
 import { useShell } from '@renderer/app/shell'
@@ -19,6 +21,7 @@ import { TopBar } from './TopBar'
 export function AppShell({ children }: { children: ReactNode }): React.JSX.Element {
   const { ui, settings, isLoaded, error, refetch } = useSettings()
   const [showPlan, setShowPlan] = useState(true)
+  const mini = useMiniMode()
   const { lastPage, sidebarCollapsed } = ui
   const { launchPage } = settings
 
@@ -38,7 +41,11 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
 
   return (
     <PageActionProvider>
-      <div className="flex h-full w-full overflow-hidden bg-background text-foreground">
+      <div
+        inert={!!mini}
+        style={mini ? { ...mini, position: 'fixed', visibility: 'hidden' } : undefined}
+        className="flex h-full w-full overflow-hidden bg-background text-foreground"
+      >
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar showPlan={showPlan ? undefined : () => setShowPlan(true)} />
@@ -50,6 +57,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
         <CommandPalette />
         <QuickTodo />
       </div>
+      {mini && <MiniTodos />}
     </PageActionProvider>
   )
 }

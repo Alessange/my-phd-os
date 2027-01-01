@@ -5,6 +5,7 @@ import { isEditableTarget } from '@renderer/lib/utils'
 import { getPlatform } from '@renderer/hooks/usePlatform'
 import { dispatchCommand, dispatchCommandWhenMounted } from './commandBus'
 import { useCommandPalette } from './commands'
+import { inFullWindow, useMiniMode } from './miniMode'
 import { isPageId, useNavigation } from './navigation'
 import { triggerQuickCreate } from './quickCreate'
 
@@ -28,6 +29,10 @@ const editorOpen = (command?: AppCommandId): boolean => {
 
 /** Single entry point for menu accelerators (`app:command`), keyboard shortcuts and the palette. */
 export const runAppCommand = (command: AppCommandId, args: Record<string, string> = {}): void => {
+  if (useMiniMode.getState()) {
+    inFullWindow(command === 'closeOverlay' ? undefined : () => runAppCommand(command, args))
+    return
+  }
   if (command !== 'closeOverlay' && editorOpen(command)) return
   const { navigate, page } = useNavigation.getState()
   const palette = useCommandPalette.getState()
@@ -90,13 +95,18 @@ export const resolveShortcut = (
   })
 
 export const handleKeyDown = (event: KeyboardEvent): void => {
-  if (event.defaultPrevented || event.repeat) return
+  // A fading sidebar tooltip may still consume Escape for one frame after shrinking.
+  if (
+    event.repeat ||
+    (event.defaultPrevented && !(event.key === 'Escape' && useMiniMode.getState()))
+  )
+    return
   const shortcut = resolveShortcut(event, {
     page: useNavigation.getState().page,
     paletteOpen: useCommandPalette.getState().open
   })
   if (!shortcut) return
-  if (shortcut.command === 'closeOverlay') {
+  if (shortcut.command === 'closeOverlay' && !useMiniMode.getState()) {
     // Radix layers close themselves on Esc; the dispatcher only handles the palette and bus subscribers.
     if (!useCommandPalette.getState().open && dispatchCommand('close-overlay') === 0) return
     event.preventDefault()
@@ -113,7 +123,7 @@ export const useGlobalShortcuts = (): void => {
     window.addEventListener('keydown', handleKeyDown)
     const offCommand = onEvent('app:command', ({ command, args }) => runAppCommand(command, args))
     const offNavigate = onEvent('app:navigate', ({ page, params }) => {
-      if (!editorOpen()) useNavigation.getState().navigate(page, params)
+      if (!editorOpen()) inFullWindow(() => useNavigation.getState().navigate(page, params))
     })
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
