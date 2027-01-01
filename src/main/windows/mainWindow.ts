@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { BrowserWindow, nativeTheme, screen, type Rectangle } from 'electron'
-import type { ThemeId } from '@shared/types/settings'
+import type { AppSettings, ThemeId } from '@shared/types/settings'
 import {
   getSettings,
   getWindowState,
@@ -9,7 +9,7 @@ import {
   type WindowState
 } from '../database/repositories/settings'
 import { logAppError, logger } from '../logging/logger'
-import { windowStateForPersistence } from './miniWindow'
+import { initializeMiniPosition, setMiniMode, windowStateForPersistence } from './miniWindow'
 
 export const DEFAULT_WINDOW_SIZE = { width: 1440, height: 900 } as const
 export const MIN_WINDOW_SIZE = { width: 960, height: 640 } as const
@@ -85,13 +85,13 @@ const readSavedState = (db: DatabaseSync | null): WindowState | undefined => {
   }
 }
 
-const readSavedTheme = (db: DatabaseSync | null): ThemeId => {
-  if (!db) return 'system'
+const readLaunchSettings = (db: DatabaseSync | null): AppSettings | undefined => {
+  if (!db) return undefined
   try {
-    return getSettings(db).theme
+    return getSettings(db)
   } catch (error) {
-    logAppError('window.theme', error)
-    return 'system'
+    logAppError('window.launchSettings', error)
+    return undefined
   }
 }
 
@@ -104,7 +104,8 @@ export const createMainWindow = (options: MainWindowOptions): BrowserWindow => {
   const isMac = process.platform === 'darwin'
   // The persisted theme travels on the initial URL (`?theme=`) so the renderer paints the right
   // theme on its first frame instead of guessing from the OS and flipping once settings load.
-  const theme = readSavedTheme(options.db)
+  const settings = readLaunchSettings(options.db)
+  const theme = settings?.theme ?? 'system'
   const query: Record<string, string> = { theme }
   if (options.dbError) query.dbError = '1'
 
@@ -135,7 +136,18 @@ export const createMainWindow = (options: MainWindowOptions): BrowserWindow => {
     }
   })
 
-  if (saved?.isMaximized) window.maximize()
+  initializeMiniPosition(window, saved)
+  if (settings?.startInMiniMode && !options.dbError) {
+    // Resize while hidden, after the first navigation. Subsequent reloads still reset
+    // the native mini session, and app:getInfo reports the actual state to React.
+    window.webContents.once('did-navigate', () => {
+      try {
+        setMiniMode(window, true, saved?.isMaximized)
+      } catch (error) {
+        logAppError('window.mini.start', error)
+      }
+    })
+  } else if (saved?.isMaximized) window.maximize()
   window.once('ready-to-show', () => window.show())
   attachWindowStatePersistence(window, options.db)
 

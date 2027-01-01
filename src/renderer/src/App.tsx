@@ -1,4 +1,5 @@
 import { QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query'
+import { useLayoutEffect, useRef } from 'react'
 import { Toaster } from 'sonner'
 import type { AppInfo } from '@shared/types/app'
 import { AppShell } from './app/layout/AppShell'
@@ -73,6 +74,14 @@ function AppGate(): React.JSX.Element {
     queryFn: () => api('app:getInfo')
   })
   const settings = useSettings()
+  // Only hydrate from the first app-info response. Refetching Settings or restoring
+  // the full window with Escape must not start a second mini session.
+  const initialized = useRef(false)
+  useLayoutEffect(() => {
+    if (initialized.current || !info.data) return
+    initialized.current = true
+    if (info.data.miniViewport) useMiniMode.setState(info.data.miniViewport, true)
+  }, [info.data])
   const retryDatabase = useMutation({
     mutationFn: () => api('app:retryDatabase'),
     onSuccess: (next: AppInfo) => {

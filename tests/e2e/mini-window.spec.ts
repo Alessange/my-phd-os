@@ -153,6 +153,77 @@ test('quitting from the corner reopens the original full window', async () => {
   expect(launched.consoleErrors).toEqual([])
 })
 
+test('start in mini mode remembers the tab position separately from the list and full window', async () => {
+  const normal = await windowState()
+  const restart = async (): Promise<void> => {
+    const { userDataDir } = launched
+    expect(launched.pageErrors).toEqual([])
+    expect(launched.consoleErrors).toEqual([])
+    await launched.close({ keepUserData: true })
+    launched = await launchApp({ userDataDir })
+  }
+  const toggleStartup = async (enabled: boolean): Promise<void> => {
+    const toggle = launched.page.getByRole('switch', { name: 'Start in mini mode' })
+    await expect(toggle).toBeChecked({ checked: !enabled })
+    await toggle.click()
+    await expect(toggle).toBeChecked({ checked: enabled })
+    await expect
+      .poll(() =>
+        launched.page.evaluate(
+          async () => (await window.api.invoke('settings:get')).settings.startInMiniMode
+        )
+      )
+      .toBe(enabled)
+  }
+  const moveTab = (inset: number): Promise<Rectangle> =>
+    launched.app.evaluate(({ BrowserWindow, screen }, inset) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const area = screen.getDisplayMatching(win.getBounds()).workArea
+      // Keep the real cursor outside the saved tab so startup cannot trigger hover.
+      const y = area.y + (Math.abs(screen.getCursorScreenPoint().y - area.y) < 100 ? 120 : 24)
+      win.setPosition(area.x + area.width - win.getBounds().width - inset, y)
+      return win.getBounds()
+    }, inset)
+  const expectTab = async (position: Rectangle): Promise<void> => {
+    const tab = launched.page.getByRole('button', { name: /Show today.s to-dos/i })
+    await expect(tab).toHaveAttribute('aria-expanded', 'false')
+    await expect.poll(windowState).toEqual({ ...position, ...tabSize })
+  }
+  const restore = async (): Promise<void> => {
+    await launched.page.keyboard.press('Escape')
+    await waitForShell(launched.page)
+    await expect.poll(windowState).toEqual(normal)
+  }
+
+  await launched.page.getByRole('button', { name: 'Collapse sidebar' }).click()
+  await launched.page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await toggleStartup(true)
+  await launched.page.getByRole('button', { name: 'Mini mode' }).click()
+  await expect.poll(windowState).toMatchObject(tabSize)
+  const first = await moveTab(24)
+  await launched.page.getByRole('button', { name: /Show today.s to-dos/i }).press('Enter')
+  await expect.poll(windowState).toMatchObject({ ...listSize, height: 166 })
+  await restart()
+  await expectTab(first)
+  await restore()
+  await launched.page.getByRole('button', { name: 'Mini mode' }).click()
+  await expectTab(first)
+
+  // Restore before the normal move debounce can fire, then quit from the full window.
+  const second = await moveTab(160)
+  await restore()
+  expect(second.x).not.toBe(first.x)
+  await restart()
+  await expectTab(second)
+  await restore()
+  await toggleStartup(false)
+  await restart()
+  await waitForShell(launched.page)
+  await expect.poll(windowState).toEqual(normal)
+  expect(launched.pageErrors).toEqual([])
+  expect(launched.consoleErrors).toEqual([])
+})
+
 test('keyboard access, scrolling and editing work from the upper left corner', async () => {
   const { page } = launched
   const title = 'Review bilingual notes · 核对今天讨论的实验细节和数据记录'

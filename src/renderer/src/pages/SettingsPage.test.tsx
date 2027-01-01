@@ -55,6 +55,21 @@ describe('SettingsPage › General', () => {
     )
   })
 
+  it('can start in mini mode without changing which page opens in the full window', async () => {
+    renderWithProviders(<SettingsPage />)
+    const toggle = await screen.findByRole('switch', { name: 'Start in mini mode' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(toggle)
+    await waitFor(() =>
+      expect(windowApi.invoke).toHaveBeenCalledWith('settings:update', { startInMiniMode: true })
+    )
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+    expect(screen.getByRole('radio', { name: 'Last visited page' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+  })
+
   it('switches theme from the General section', async () => {
     renderWithProviders(<SettingsPage />)
     const themeGroup = await screen.findByRole('radiogroup', { name: 'Theme' })

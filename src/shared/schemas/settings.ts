@@ -26,6 +26,7 @@ export const appSettingsSchema = z.object({
   theme: z.enum(THEMES),
   defaultCalendarView: z.enum(CALENDAR_VIEWS),
   launchPage: z.enum(['last', 'calendar']),
+  startInMiniMode: z.boolean().optional(),
   subscriptionRefreshIntervalHours: z
     .number()
     .min(1)

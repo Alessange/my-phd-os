@@ -1,23 +1,41 @@
 import { EventEmitter } from 'node:events'
-import type { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
 import { screen, type BrowserWindow, type Display, type Rectangle } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { setWindowState } from '@main/database/repositories/settings'
+import { getWindowState, writeJsonSetting } from '@main/database/repositories/settings'
 import { attachWindowStatePersistence } from '@main/windows/mainWindow'
-import { setMiniExpanded, setMiniMode } from '@main/windows/miniWindow'
+import {
+  initializeMiniPosition,
+  miniViewport,
+  setMiniExpanded,
+  setMiniMode,
+  windowStateForPersistence
+} from '@main/windows/miniWindow'
 
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
-  return { screen: Object.assign(new EventEmitter(), { getDisplayMatching: vi.fn() }) }
+  return {
+    screen: Object.assign(new EventEmitter(), {
+      getDisplayMatching: vi.fn(),
+      getAllDisplays: vi.fn()
+    })
+  }
 })
-vi.mock('@main/database/repositories/settings', () => ({ setWindowState: vi.fn() }))
 vi.mock('@main/logging/logger', () => ({ logAppError: vi.fn(), logger: { debug: vi.fn() } }))
 
 const desktop = { x: -1920, y: 24, width: 1920, height: 980 }
 const initial = { x: -1640, y: 80, width: 1234, height: 789 }
 const expected = { x: -232, y: 936, width: 216, height: 52 }
-const selectDisplay = (workArea: Rectangle): void => {
-  vi.mocked(screen.getDisplayMatching).mockReturnValue({ workArea } as Display)
+const selectDisplay = (workArea: Rectangle, id = 7): void => {
+  const display = { id, workArea } as Display
+  vi.mocked(screen.getDisplayMatching).mockReturnValue(display)
+  vi.mocked(screen.getAllDisplays).mockReturnValue([display])
+}
+
+const testDb = (): DatabaseSync => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT, updated_at TEXT)')
+  return db
 }
 
 function fixture(maximized = false): { host: BrowserWindow; toggle: (mini: boolean) => boolean } {
@@ -51,9 +69,9 @@ function fixture(maximized = false): { host: BrowserWindow; toggle: (mini: boole
     maximize: () => {
       maximized = true
     },
-    unmaximize: () => {
+    unmaximize: vi.fn(() => {
       maximized = false
-    }
+    })
   })
   const window = host as unknown as BrowserWindow
   return { host: window, toggle: (mini) => setMiniMode(window, mini) }
@@ -137,16 +155,118 @@ describe('mini window', () => {
 
   it('persists the large window when closed while floating', () => {
     const { host, toggle } = fixture(true)
-    const db = {} as DatabaseSync
+    const db = testDb()
     attachWindowStatePersistence(host, db)
     toggle(true)
     setMiniExpanded(host, true)
     host.emit('move')
     host.emit('close')
     host.emit('closed')
-    expect(setWindowState).toHaveBeenLastCalledWith(db, { ...initial, isMaximized: true })
+    expect(getWindowState(db)).toEqual({
+      ...initial,
+      isMaximized: true,
+      miniPosition: { displayId: 7, right: true, bottom: true, dx: 16, dy: 16 }
+    })
+    db.close()
     expect(host.webContents.getZoomFactor()).toBe(1.25)
     expect(screen.listenerCount('display-metrics-changed')).toBe(0)
+  })
+
+  it('can start hidden in mini mode and defer maximization until restoring', () => {
+    const { host } = fixture()
+    expect(miniViewport(null)).toBeUndefined()
+    expect(miniViewport(host)).toBeUndefined()
+    setMiniMode(host, true, true)
+    expect(host.unmaximize).not.toHaveBeenCalled()
+    expect(miniViewport(host)).toEqual({ width: initial.width, height: initial.height })
+    expect(windowStateForPersistence(host).isMaximized).toBe(true)
+    setMiniMode(host, false)
+    expect(host.isMaximized()).toBe(true)
+    expect(miniViewport(host)).toBeUndefined()
+  })
+
+  it.each([true, false])(
+    'remembers the tab through restore, immediate close and restart, expanded=%s',
+    (expanded) => {
+      const db = testDb()
+      const { host, toggle } = fixture()
+      attachWindowStatePersistence(host, db)
+      toggle(true)
+      setMiniExpanded(host, expanded, 1)
+      const bounds = host.getBounds()
+      host.setBounds({ ...bounds, x: bounds.x - 60, y: bounds.y - 45 })
+      // No move event or debounce delay before exiting mini mode.
+      toggle(false)
+      expect(host.getBounds()).toEqual(initial)
+      host.emit('close')
+      host.emit('closed')
+      const saved = getWindowState(db)
+      db.close()
+      expect(saved).toEqual({
+        ...initial,
+        isMaximized: false,
+        miniPosition: { displayId: 7, right: true, bottom: true, dx: 76, dy: 61 }
+      })
+      const reopened = fixture()
+      initializeMiniPosition(reopened.host, saved)
+      expect(windowStateForPersistence(reopened.host)).toEqual(saved)
+      reopened.toggle(true)
+      expect(reopened.host.getBounds()).toEqual({ ...expected, x: -292, y: 891 })
+      reopened.toggle(false)
+    }
+  )
+
+  it('remembers the dragged position on the same screen and adapts to new work areas', () => {
+    const { host, toggle } = fixture()
+    toggle(true)
+    host.setBounds({ ...expected, x: -1890, y: 70 })
+    toggle(false)
+    toggle(true)
+    expect(host.getBounds()).toEqual({ ...expected, x: -1890, y: 70 })
+    selectDisplay({ x: 0, y: -1100, width: 1480, height: 900 })
+    screen.emit('display-metrics-changed')
+    expect(host.getBounds()).toEqual({ ...expected, x: 30, y: -1054 })
+    setMiniExpanded(host, true, 1)
+    selectDisplay({ x: 40, y: 22, width: 1400, height: 840 }, 8)
+    screen.emit('display-removed')
+    expect(host.getBounds()).toEqual({ width: 320, height: 166, x: 70, y: 68 })
+    setMiniExpanded(host, false)
+    expect(host.getBounds()).toEqual({ ...expected, x: 70, y: 68 })
+    toggle(false)
+  })
+
+  it('ignores a corrupt position without dropping the normal frame', () => {
+    const db = testDb()
+    const normal = { ...initial, isMaximized: false }
+    writeJsonSetting(db, 'window', {
+      ...normal,
+      miniPosition: { displayId: 7, right: false, bottom: true, dx: -50, dy: 'bad' }
+    })
+    const saved = getWindowState(db)
+    db.close()
+    expect(saved).toEqual(normal)
+    const { host, toggle } = fixture()
+    initializeMiniPosition(host, saved)
+    toggle(true)
+    expect(host.getBounds()).toEqual(expected)
+    toggle(false)
+  })
+
+  it('chooses the saved display independently of the normal window', () => {
+    const screenA = { id: 7, workArea: desktop } as Display
+    const screenB = { id: 8, workArea: { x: 10, y: -400, width: 1280, height: 800 } } as Display
+    vi.mocked(screen.getAllDisplays).mockReturnValue([screenA, screenB])
+    vi.mocked(screen.getDisplayMatching).mockImplementation(({ x }) => (x < 0 ? screenA : screenB))
+    const { host, toggle } = fixture()
+    initializeMiniPosition(host, {
+      ...initial,
+      isMaximized: false,
+      miniPosition: { displayId: 8, right: false, bottom: true, dx: 10, dy: 44 }
+    })
+    toggle(true)
+    expect(host.getBounds()).toEqual({ ...expected, x: 20, y: 304 })
+    toggle(false)
+    expect(host.getBounds()).toEqual(initial)
   })
 
   it.each(['did-navigate', 'render-process-gone'])('restores on %s', (event) => {

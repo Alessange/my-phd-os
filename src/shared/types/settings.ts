@@ -32,6 +32,8 @@ export interface AppSettings {
   theme: ThemeId
   defaultCalendarView: CalendarViewId
   launchPage: LaunchPage
+  /** The full window still opens on launchPage when the Today tab is restored. */
+  startInMiniMode?: boolean
   subscriptionRefreshIntervalHours: number
   refreshOnLaunch: boolean
   requestTimeoutMs: number
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   defaultCalendarView: 'timeGridWeek',
   launchPage: 'last',
+  startInMiniMode: false,
   subscriptionRefreshIntervalHours: 6,
   refreshOnLaunch: true,
   requestTimeoutMs: 20000,

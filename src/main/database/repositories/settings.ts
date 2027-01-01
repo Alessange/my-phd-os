@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { appSettingsSchema, uiStateSchema } from '@shared/schemas/settings'
 import {
   DEFAULT_SETTINGS,
@@ -14,12 +14,23 @@ import { fromJson, nowIso, prepared } from './shared'
 export const SETTINGS_KEYS = { app: 'app', ui: 'ui', window: 'window' } as const
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS]
 
+// Distances from the nearest work-area edges stay meaningful when a monitor moves.
+const miniPositionSchema = z.object({
+  displayId: z.int(),
+  right: z.boolean(),
+  bottom: z.boolean(),
+  dx: z.int().min(0).max(65535),
+  dy: z.int().min(0).max(65535)
+})
+export type MiniPosition = z.infer<typeof miniPositionSchema>
+
 export interface WindowState {
   x?: number
   y?: number
   width: number
   height: number
   isMaximized: boolean
+  miniPosition?: MiniPosition
 }
 
 export const readJsonSetting = <T>(db: DatabaseSync, key: SettingsKey): T | undefined =>
@@ -87,12 +98,14 @@ export const getWindowState = (db: DatabaseSync): WindowState | undefined => {
   const stored = readJsonSetting<Partial<WindowState>>(db, 'window')
   if (!stored || typeof stored.width !== 'number' || typeof stored.height !== 'number')
     return undefined
+  const position = miniPositionSchema.safeParse(stored.miniPosition)
   return {
     x: typeof stored.x === 'number' ? stored.x : undefined,
     y: typeof stored.y === 'number' ? stored.y : undefined,
     width: stored.width,
     height: stored.height,
-    isMaximized: stored.isMaximized === true
+    isMaximized: stored.isMaximized === true,
+    ...(position.success && { miniPosition: position.data })
   }
 }
 

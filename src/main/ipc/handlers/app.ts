@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { AppError } from '@shared/errors'
-import { setMiniExpanded, setMiniMode } from '../../windows/miniWindow'
+import { miniViewport, setMiniExpanded, setMiniMode } from '../../windows/miniWindow'
 import type { AppInfo } from '@shared/types/app'
 import { openDataDirectory } from '../../filesystem/dataDirectory'
 import { logger, sanitizeRendererContext } from '../../logging/logger'
@@ -21,6 +21,7 @@ const buildAppInfo = (ctx: HandlerContext): AppInfo => ({
   logPath: ctx.paths.logPath,
   systemTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   isPackaged: app.isPackaged,
+  miniViewport: miniViewport(ctx.window),
   ...(ctx.dbError ? { dbError: ctx.dbError } : {})
 })
 

@@ -5,6 +5,7 @@ import { DATE_FORMATS, type DateFormatId, type LaunchPage } from '@shared/types/
 import { ThemeToggle } from '@renderer/app/layout/ThemeToggle'
 import { Label } from '@renderer/components/ui/label'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
+import { Switch } from '@renderer/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -68,7 +69,7 @@ export function SettingRow({
 export function GeneralSection(): React.JSX.Element {
   const { settings, updateSettings } = useSettings()
   const now = useNow({ precision: 'minute' })
-  const ids = { timezone: useId(), dateFormat: useId(), calendarView: useId() }
+  const ids = { timezone: useId(), dateFormat: useId(), calendarView: useId(), mini: useId() }
   const preview = useFormat()
   const knownTimezone = TIMEZONE_OPTIONS.some((group) =>
     group.options.some((o) => o.id === settings.timezone)
@@ -190,11 +191,21 @@ export function GeneralSection(): React.JSX.Element {
       </SettingRow>
 
       <SettingRow
-        label="On launch, open"
-        description="Calendar is always the default on a fresh install."
+        label="Start in mini mode"
+        htmlFor={ids.mini}
+        description="Open the Today tab where you left it. Press Esc for the full window."
       >
+        <Switch
+          id={ids.mini}
+          aria-label="Start in mini mode"
+          checked={!!settings.startInMiniMode}
+          onCheckedChange={(startInMiniMode) => void updateSettings({ startInMiniMode })}
+        />
+      </SettingRow>
+
+      <SettingRow label="Full window opens on">
         <SegmentedControl
-          aria-label="On launch, open"
+          aria-label="Full window opens on"
           value={settings.launchPage}
           onValueChange={(launchPage: LaunchPage) => void updateSettings({ launchPage })}
           options={[

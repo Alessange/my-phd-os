@@ -56,7 +56,11 @@ windows. Drag the grip to move it. Hover over Today or select it with the keyboa
 see the same tasks as **To-dos → Day** for today. Check or uncheck a task in place.
 Move the pointer away to tuck the list back into the corner. Selecting a task or
 adding one opens the full editor. Press **Esc** or click the expand icon to return
-to the previous page. The app always reopens at full size.
+to the previous page.
+
+The tab remembers its position separately from the full window. To open directly in
+the tab every time, enable **Settings → General → Start in mini mode**. This stays on
+even if you quit from the full window. The full window keeps its own page preference.
 
 ## My homepage
 

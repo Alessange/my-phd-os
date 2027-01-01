@@ -12,6 +12,8 @@ export interface AppInfo {
   logPath: string
   systemTimezone: string
   isPackaged: boolean
+  /** Full layout size to preserve behind the Today tab when launching in mini mode. */
+  miniViewport?: { width: number; height: number }
   /** Present when the database could not be opened or migrated at startup (code `MIGRATION_FAILED` or `IO`). */
   dbError?: IpcError
 }
