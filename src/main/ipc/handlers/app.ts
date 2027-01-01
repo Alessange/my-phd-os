@@ -4,6 +4,7 @@ import { openDataDirectory } from '../../filesystem/dataDirectory'
 import { logger, sanitizeRendererContext } from '../../logging/logger'
 import { openExternalUrl } from '../../security/openExternal'
 import type { HandlerContext, Handlers } from '../registry'
+import { homepage } from '../../windows/homepage'
 import { OK } from './shared'
 
 const buildAppInfo = (ctx: HandlerContext): AppInfo => ({
@@ -22,6 +23,7 @@ const buildAppInfo = (ctx: HandlerContext): AppInfo => ({
 })
 
 export const appHandlers = {
+  'app:homepage': homepage,
   'app:getInfo': (_request, ctx): AppInfo => buildAppInfo(ctx),
 
   /**

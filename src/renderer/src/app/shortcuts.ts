@@ -13,6 +13,7 @@ import { triggerQuickCreate } from './quickCreate'
 const editorOpen = (command?: AppCommandId): boolean => {
   const dialogs = document.querySelectorAll('[data-slot="dialog-content"][data-state="open"]')
   for (const dialog of dialogs) {
+    if (dialog.hasAttribute('data-homepage')) return true
     if (dialog.getAttribute('data-voice-command') === 'true') {
       if (command !== 'voice') return true
     } else if (

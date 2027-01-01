@@ -31,6 +31,7 @@ export interface EventPayloads {
   'data:changed': { entities: EntityName[] }
   'conferences:refreshStatus': RefreshStatus
   'app:command': { command: AppCommandId; args?: Record<string, string> }
+  'app:homepageEvent': { id: string; kind: 'close' | 'ready' | 'error' | 'link'; url?: string }
   'voice:listening': { ready: true }
   'app:navigate': { page: PageId; params?: Record<string, string> }
 }
@@ -39,6 +40,7 @@ export const EVENT_NAMES = [
   'data:changed',
   'conferences:refreshStatus',
   'app:command',
+  'app:homepageEvent',
   'app:navigate',
   'voice:listening'
 ] as const satisfies readonly (keyof EventPayloads)[]

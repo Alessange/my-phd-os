@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronUp, Clock3, Play, Plus, SlidersHorizontal } from 'lucide-react'
+import { Check, ChevronUp, Clock3, Play, Plus, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { todayInZone } from '@shared/dates'
 import { dispatchCommand } from '@renderer/app/commandBus'
@@ -11,7 +11,6 @@ import { useSettings } from '@renderer/hooks/useSettings'
 import { toastUndo } from '@renderer/lib/toast'
 import { cn } from '@renderer/lib/utils'
 import { useFollowedConferences } from '../conference-deadlines/api'
-import { useSessionAction } from '../focus/queries'
 import { duration } from '../focus/time'
 import { IncomeGoalDialog } from '../money/IncomeGoalDialog'
 import { amount } from '../money/ledger'
@@ -130,7 +129,6 @@ function Suggestion({ day }: { day: Day }): React.JSX.Element {
   const milestones = useMilestones()
   const personal = usePersonalDeadlines()
   const conferences = useFollowedConferences()
-  const focus = useSessionAction()
   const update = useUpdateTodo()
   const links = useReminderLinks()
   const draft =
@@ -162,9 +160,6 @@ function Suggestion({ day }: { day: Day }): React.JSX.Element {
     })
   }
   const edit = (): void => (task ? navigate('todos', { id: task.id }) : add())
-  const stop = (): void => {
-    if (running) focus.mutate({ stop: running.id })
-  }
   const finish = (): void => {
     if (!task) return
     const linked = links.data?.some((link) => link.kind === 'todo' && link.id === task.id)
@@ -238,17 +233,12 @@ function Suggestion({ day }: { day: Day }): React.JSX.Element {
             ? 'Session started'
             : duration(plan.focusedMs) + ' focused today'
     select = task ? edit : undefined
-    action =
-      wrap || !task ? (
-        <Button size="sm" variant="outline" disabled={focus.isPending} onClick={stop}>
-          End session
-        </Button>
-      ) : (
-        <Button size="sm" variant="outline" disabled={update.isPending} onClick={finish}>
-          <Check aria-hidden="true" />
-          Mark done
-        </Button>
-      )
+    action = task && (
+      <Button size="sm" variant="outline" disabled={update.isPending} onClick={finish}>
+        <Check aria-hidden="true" />
+        Mark done
+      </Button>
+    )
   } else if (calendarFailed) {
     label = 'Today’s plan'
     timing = 'Time unverified'
@@ -263,14 +253,9 @@ function Suggestion({ day }: { day: Day }): React.JSX.Element {
       </Button>
     )
   } else if (!slot) {
-    label = 'Today’s plan'
     timing = 'No opening'
     detail = 'No 15-minute gap left today'
-    action = (
-      <Button size="sm" variant="outline" onClick={viewDay}>
-        View day
-      </Button>
-    )
+    label = 'View day'
   } else {
     label = (ready ? 'Now' : 'Next opening') + ' · ' + slot.minutes + ' min'
     if (!task)
@@ -290,13 +275,6 @@ function Suggestion({ day }: { day: Day }): React.JSX.Element {
         >
           <Play className="size-3! fill-current" aria-hidden="true" />
           Start focus
-        </Button>
-      )
-    else
-      action = (
-        <Button size="sm" variant="outline" onClick={viewDay}>
-          <CalendarDays aria-hidden="true" />
-          View day
         </Button>
       )
   }

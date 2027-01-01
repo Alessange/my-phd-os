@@ -49,6 +49,18 @@ reserves time, replies to invitations or starts a timer on its own.
   selected currency from the first of this month through today counts. Amounts stay out
   of the strip. All recommendations are calculated on your device.
 
+## My homepage
+
+Choose **My homepage** near the bottom of the sidebar and save a public HTTPS address
+once. The address stays on this device and is excluded from JSON exports. Open it again
+to load the live page in an isolated view. Click the domain to edit or remove the link.
+Use **Open in browser** for the full site, or press Escape to return to your work.
+
+The viewer loads the site on demand. It can load resources from that origin and Google
+Fonts. The page has no access to the desktop app’s data bridge. Links to other pages
+ask before opening in your browser. Downloads, sign-in prompts and embedded frames are
+disabled in this view. Sites that require redirects or third-party scripts may need a browser.
+
 ## Everyday shortcuts
 
 Press `⌘T` on any page, type a task and press Enter. In **To-dos › Day** the task goes

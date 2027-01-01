@@ -83,11 +83,12 @@ describe('IPC contract', () => {
 })
 
 describe('IPC events', () => {
-  it('names the five push events and sixteen entities', () => {
+  it('names the six push events and sixteen entities', () => {
     expect(EVENT_NAMES).toEqual([
       'data:changed',
       'conferences:refreshStatus',
       'app:command',
+      'app:homepageEvent',
       'app:navigate',
       'voice:listening'
     ])

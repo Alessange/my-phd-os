@@ -5,6 +5,7 @@ export const APP_META_KEYS = {
   installedAt: 'installedAt',
   lastLaunchedAt: 'lastLaunchedAt',
   connectedCalendars: 'connectedCalendars',
+  homepageUrl: 'homepageUrl',
   voiceBudget: 'voiceBudget',
   lastLaunchedVersion: 'lastLaunchedVersion'
 } as const

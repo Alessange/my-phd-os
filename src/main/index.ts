@@ -144,7 +144,13 @@ const bootstrap = async (): Promise<void> => {
   installPermissionPolicy(session.defaultSession)
 
   openStorage('db.startup')
-  registerHandlers(channels, handlers, createContext)
+  registerHandlers(channels, handlers, createContext, {
+    isTrustedSender: (event) =>
+      !!mainWindow &&
+      !mainWindow.isDestroyed() &&
+      event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame
+  })
   changeBus.subscribe((payload) => broadcast('data:changed', payload))
 
   installAppMenu({

@@ -96,8 +96,9 @@ export function AboutSection(): React.JSX.Element {
       <Block title="Offline behaviour">
         <p>
           Your local records and cached conference deadlines work offline. Refreshing feeds and
-          syncing Apple accounts require a connection. Voice recognition runs on this Mac. Only when
-          you choose Ask Qwen does the app send your text, local time and currency to Alibaba Cloud.
+          syncing Apple accounts require a connection. Your homepage loads in a separate session
+          when you open it. Voice recognition runs on this Mac. Only when you choose Ask Qwen does
+          the app send your text, local time and currency to Alibaba Cloud.
         </p>
       </Block>
 

@@ -75,7 +75,8 @@ it('still warns about a known meeting during focus if a different calendar is un
   windowApi.respond('focus:list', [session])
   renderWithProviders(<TodayPlan collapse={vi.fn()} />)
   expect(await screen.findByText('Time to pause')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'End session' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'End session' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Mark done' })).toBeEnabled()
   expect(windowApi.invoke.mock.calls.map(([name]) => name)).not.toContain('focus:stop')
 })
 

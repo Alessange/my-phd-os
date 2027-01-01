@@ -8,6 +8,7 @@ import { usePlatform } from '@renderer/hooks/usePlatform'
 import { formatShortcutLabel } from '@renderer/lib/shortcutLabel'
 import { cn } from '@renderer/lib/utils'
 import { ThemeToggle } from './ThemeToggle'
+import { Homepage } from './Homepage'
 
 /**
  * The quiet list: seven items on the paper ground, 216 px wide (76 collapsed), a hairline on the
@@ -92,6 +93,7 @@ export function Sidebar(): React.JSX.Element {
           })}
         </ul>
       </nav>
+      <Homepage collapsed={collapsed} />
 
       <div
         className={cn(
